@@ -1,6 +1,9 @@
 // Parametres du compte connecte (/api/settings) : profil, boutique (marchand), mot de passe,
 // sessions et preferences de notifications. Validation stricte : tout champ invalide => 400.
 import bcrypt from 'bcrypt';
+import { randomBytes } from 'node:crypto';
+import { removeStoredAvatar } from './userController.js';
+import { forgetTokenVersion } from '../services/tokenVersionService.js';
 import SettingsModel from '../models/settingsModel.js';
 import { bumpTokenVersion } from '../services/tokenVersionService.js';
 import { signSessionToken } from '../utils/authToken.js';
@@ -81,6 +84,8 @@ const toSettings = (user) => ({
     role: user.role,
     avatar: user.avatar || null,
     member_since: user.created_at,
+    terms_accepted_at: user.terms_accepted_at || null,
+    terms_version: user.terms_version || null,
     // Connexion precedant la session en cours (la courante est la connexion actuelle)
     last_login_at: user.previous_login_at || null,
     current_login_at: user.last_login_at || null
@@ -100,7 +105,7 @@ const toSettings = (user) => ({
 
 const loadUser = async (userId) => {
   const user = await SettingsModel.findById(userId);
-  if (!user) throw httpError('Utilisateur introuvable.', 404);
+  if (!user || user.deleted_at) throw httpError('Utilisateur introuvable.', 404);
   return user;
 };
 
@@ -221,6 +226,48 @@ export const updateNotificationSettings = async (req, res, next) => {
 
     await SettingsModel.updatePreferences(req.user.id, notifications, language);
     return res.status(200).json({ message: 'Preferences enregistrees.', ...toSettings(await loadUser(req.user.id)) });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// ---------- DELETE /api/settings/account (droit a l'oubli) ----------
+// Re-authentification par mot de passe. Le compte est anonymise (et non supprime physiquement) afin de
+// conserver l'integrite comptable des commandes ; toutes ses sessions sont revoquees.
+export const deleteAccount = async (req, res, next) => {
+  try {
+    const user = await loadUser(req.user.id);
+    const { password, confirm } = req.body || {};
+
+    if (confirm !== true || typeof password !== 'string' || !password) {
+      throw httpError('Mot de passe et confirmation requis.', 400);
+    }
+    if (user.role === 'admin') {
+      throw httpError("Un compte administrateur ne peut pas etre supprime depuis cet espace.", 403, 'ADMIN_ACCOUNT');
+    }
+    const hash = await SettingsModel.findPasswordHash(user.id);
+    if (!await bcrypt.compare(password, hash)) {
+      throw httpError('Le mot de passe est incorrect.', 400, 'INVALID_CURRENT_PASSWORD');
+    }
+    const activeOrders = await SettingsModel.countActiveOrders(user.id, user.role);
+    if (activeOrders > 0) {
+      throw httpError(
+        user.role === 'driver'
+          ? `Terminez d'abord vos ${activeOrders} livraison(s) en cours.`
+          : `Vous avez ${activeOrders} commande(s) payee(s) en cours de livraison : attendez leur cloture avant de supprimer le compte.`,
+        409,
+        'ACTIVE_ORDERS'
+      );
+    }
+
+    // Mot de passe aleatoire jamais communique : plus aucune connexion possible
+    const unusableHash = await bcrypt.hash(randomBytes(32).toString('hex'), BCRYPT_ROUNDS);
+    await SettingsModel.anonymizeAccount(user.id, unusableHash);
+    await removeStoredAvatar(user.avatar);
+    // Cache de version de session : force la relecture (les jetons existants deviennent invalides)
+    forgetTokenVersion(user.id);
+
+    return res.status(200).json({ message: 'Votre compte a ete supprime et vos donnees personnelles anonymisees.' });
   } catch (error) {
     return next(error);
   }

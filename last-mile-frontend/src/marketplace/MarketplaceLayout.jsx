@@ -8,6 +8,9 @@ import CollectionsProvider from './collections/CollectionsProvider.jsx'
 import { useCompare, useCurrency, useWishlist } from './collections/collectionsContext.js'
 import CartDrawer from './components/CartDrawer.jsx'
 import CompareDrawer from './components/CompareDrawer.jsx'
+import ConsentBanner from './components/ConsentBanner.jsx'
+import ConsentProvider from './consent/ConsentProvider.jsx'
+import { useConsent } from './consent/consentContext.js'
 import PreferencesDrawer from './components/PreferencesDrawer.jsx'
 import { CURRENCIES, CURRENCY_CODES } from './currency/currencyConfig.js'
 import SearchAutocomplete from './components/SearchAutocomplete.jsx'
@@ -21,6 +24,11 @@ const NAV_LINKS = [
   { to: '/boutiques', key: 'nav.shops' },
   { to: '/suivi', key: 'nav.tracking' },
   { to: '/devenir-partenaire', key: 'nav.partner' },
+]
+
+const LEGAL_LINKS = [
+  { to: '/privacy-policy', key: 'legal.privacy' },
+  { to: '/terms', key: 'legal.terms' },
 ]
 
 const SECONDARY_LINKS = NAV_LINKS.filter((link) => ['/boutiques', '/devenir-partenaire'].includes(link.to))
@@ -113,7 +121,7 @@ function CurrencySelect({ className = '' }) {
 }
 
 // Bascule clair / sombre du portail (independante du theme de l'espace prive)
-function ThemeToggle({ theme, onToggle }) {
+function ThemeToggle({ theme, onToggle, className = 'grid' }) {
   const { t } = useMarketplaceText()
   const isDark = theme === 'dark'
   const label = t(isDark ? 'theme.toLight' : 'theme.toDark')
@@ -124,7 +132,7 @@ function ThemeToggle({ theme, onToggle }) {
       onClick={onToggle}
       aria-label={label}
       title={label}
-      className="grid size-8 shrink-0 place-items-center rounded-lg border border-zinc-800 text-zinc-400 transition-colors hover:border-zinc-600 hover:text-white"
+      className={`${className} size-8 shrink-0 place-items-center rounded-lg border border-zinc-800 text-zinc-400 transition-colors hover:border-zinc-600 hover:text-white`}
     >
       {isDark ? <Sun aria-hidden="true" size={15} /> : <Moon aria-hidden="true" size={15} />}
     </button>
@@ -272,7 +280,8 @@ function Header({ categories, theme, onToggleTheme, onOpenPreferences }) {
           <Link to={sellerSpace} className={quickLinkClass} title={t('header.sellerSpace')}><Store aria-hidden="true" size={16} /><span className="sr-only 2xl:not-sr-only">{t('header.sellerSpace')}</span></Link>
           <LanguageToggle />
           <CurrencySelect className="hidden 2xl:block" />
-          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+          {/* Mobile : le theme se regle dans le tiroir Preferences (place limitee dans l'en-tete) */}
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} className="hidden sm:grid" />
           <PreferencesButton onOpen={onOpenPreferences} />
           <AccountButton className="hidden sm:inline-flex" />
           <WishlistLink />
@@ -315,6 +324,11 @@ function Header({ categories, theme, onToggleTheme, onOpenPreferences }) {
               <CurrencySelect />
               <span className="text-xs text-zinc-500">{t('currency.label')}</span>
             </div>
+            <ul aria-label={t('legal.title')} className="flex flex-wrap gap-x-4 gap-y-2 border-t border-zinc-900 py-3 text-xs">
+              {LEGAL_LINKS.map((link) => (
+                <li key={link.to}><Link to={link.to} className="text-zinc-400 underline underline-offset-4 hover:text-white">{t(link.key)}</Link></li>
+              ))}
+            </ul>
             <AccountButton className="my-3 flex sm:hidden" />
           </nav>
         </div>
@@ -323,7 +337,7 @@ function Header({ categories, theme, onToggleTheme, onOpenPreferences }) {
   )
 }
 
-function Footer() {
+function Footer({ onManageConsent }) {
   const { t } = useMarketplaceText()
   const columns = [
     {
@@ -346,7 +360,7 @@ function Footer() {
   return (
     <footer className="border-t border-zinc-800">
       <div className="mk-container grid grid-cols-1 gap-8 py-12 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-3">
           <Logo />
           <p className="mt-4 max-w-sm text-sm text-zinc-400">{t('footer.tagline')}</p>
         </div>
@@ -362,6 +376,15 @@ function Footer() {
             </ul>
           </div>
         ))}
+        <div className="hidden md:block lg:col-span-2">
+          <h2 className="text-sm font-semibold text-white">{t('legal.title')}</h2>
+          <ul className="mt-4 space-y-3">
+            {LEGAL_LINKS.map((link) => (
+              <li key={link.to}><Link to={link.to} className="text-sm text-zinc-400 transition-colors hover:text-white">{t(link.key)}</Link></li>
+            ))}
+            <li><button type="button" onClick={onManageConsent} className="text-left text-sm text-zinc-400 transition-colors hover:text-white">{t('legal.manageChoices')}</button></li>
+          </ul>
+        </div>
         <div className="lg:col-span-3">
           <h2 className="text-sm font-semibold text-white">{t('footer.guarantees')}</h2>
           <ul className="mt-4 space-y-3 text-sm text-zinc-400">
@@ -384,7 +407,7 @@ function Footer() {
  * Mise en page du portail public, independante de MainLayout (espace prive).
  * Le CSS global bloque le defilement de <body> : le portail porte donc son propre conteneur defilant.
  */
-export default function MarketplaceLayout() {
+function MarketplaceShell() {
   const location = useLocation()
   const scrollRef = useRef(null)
   const [categories, setCategories] = useState([])
@@ -395,8 +418,17 @@ export default function MarketplaceLayout() {
     setTheme(next)
   }
   const toggleTheme = () => changeTheme(theme === 'dark' ? 'light' : 'dark')
-  const [arePreferencesOpen, setArePreferencesOpen] = useState(false)
-  const closePreferences = useCallback(() => setArePreferencesOpen(false), [])
+  // null : ferme ; '' : ouvert ; 'privacy' : ouvert sur la section Confidentialite
+  const [preferencesSection, setPreferencesSection] = useState(null)
+  const closePreferences = useCallback(() => setPreferencesSection(null), [])
+  const openPreferences = useCallback(() => setPreferencesSection(''), [])
+  const openPrivacyChoices = useCallback(() => setPreferencesSection('privacy'), [])
+  const consentStamp = useConsent()?.stamp
+
+  // Nouveau choix de consentement : le theme courant est enregistre (ou efface s'il est refuse)
+  useEffect(() => {
+    saveMarketplaceTheme(theme)
+  }, [theme, consentStamp])
 
   // Retour en haut de page a chaque changement de page
   useEffect(() => {
@@ -416,17 +448,30 @@ export default function MarketplaceLayout() {
     <CollectionsProvider>
     <CartProvider>
       <div ref={scrollRef} data-surface="marketplace" data-mk-theme={theme} className="mk-root h-dvh overflow-y-auto">
-        <Header categories={categories} theme={theme} onToggleTheme={toggleTheme} onOpenPreferences={() => setArePreferencesOpen(true)} />
+        <Header categories={categories} theme={theme} onToggleTheme={toggleTheme} onOpenPreferences={openPreferences} />
         <main id="mk-main">
-          <Outlet context={{ scrollRef, categories }} />
+          <Outlet context={{ scrollRef, categories, openPreferences: openPrivacyChoices }} />
         </main>
-        <Footer />
+        <Footer onManageConsent={openPrivacyChoices} />
         <CartNotice />
         <CompareDrawer />
-        <PreferencesDrawer isOpen={arePreferencesOpen} onClose={closePreferences} theme={theme} onThemeChange={changeTheme} />
+        <ConsentBanner onCustomize={openPrivacyChoices} />
+        <PreferencesDrawer isOpen={preferencesSection !== null} focusSection={preferencesSection || null} onClose={closePreferences} theme={theme} onThemeChange={changeTheme} />
         <CartDrawer />
       </div>
     </CartProvider>
     </CollectionsProvider>
+  )
+}
+
+/**
+ * Mise en page du portail public, independante de MainLayout (espace prive).
+ * Le consentement englobe tout le portail : les fournisseurs (panier, favoris, preferences) en dependent.
+ */
+export default function MarketplaceLayout() {
+  return (
+    <ConsentProvider>
+      <MarketplaceShell />
+    </ConsentProvider>
   )
 }

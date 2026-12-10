@@ -27,14 +27,16 @@ const UserModel = {
     return rows[0] || null;
   },
 
-  async create(name, email, hashedPassword, phone, role) {
+  /** termsVersion : version des CGU acceptees (null si non requise) ; la date d'acceptation est horodatee par la base. */
+  async create(name, email, hashedPassword, phone, role, termsVersion = null) {
     const connection = await pool.getConnection();
 
     try {
       await connection.beginTransaction();
       const [result] = await connection.query(
-        'INSERT INTO users (name, email, password, phone, role) VALUES (?, ?, ?, ?, ?)',
-        [name, email, hashedPassword, phone, role]
+        `INSERT INTO users (name, email, password, phone, role, terms_version, terms_accepted_at)
+        VALUES (?, ?, ?, ?, ?, ?, IF(? IS NULL, NULL, NOW()))`,
+        [name, email, hashedPassword, phone, role, termsVersion, termsVersion]
       );
 
       if (role === 'merchant') {

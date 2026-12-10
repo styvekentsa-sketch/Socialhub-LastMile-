@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DELIVERY_ZONE_KEY, DELIVERY_ZONES } from '../constants.js'
 import { CURRENCY_CODES, DEFAULT_CURRENCY } from '../currency/currencyConfig.js'
+import { useConsent } from '../consent/consentContext.js'
 import { readStored, writeStored } from '../storage.js'
 import { CompareContext, CurrencyContext, PreferencesContext, toSnapshot, WishlistContext } from './collectionsContext.js'
 
@@ -25,10 +26,11 @@ const readList = (key, max) => {
 }
 
 // Liste persistee + synchronisation entre onglets
-function usePersistedList(key, max) {
+function usePersistedList(key, max, consentStamp) {
   const [items, setItems] = useState(() => readList(key, max))
 
-  useEffect(() => { writeStored(key, items) }, [key, items])
+  // consentStamp : un nouveau choix de consentement reecrit (ou efface) la liste courante
+  useEffect(() => { writeStored(key, items) }, [key, items, consentStamp])
 
   useEffect(() => {
     const onStorage = (event) => { if (event.key === key) setItems(readList(key, max)) }
@@ -41,18 +43,28 @@ function usePersistedList(key, max) {
 
 /** Devise d'affichage, favoris et comparateur du portail (stockes dans le navigateur du visiteur). */
 export default function CollectionsProvider({ children }) {
+  const consentStamp = useConsent()?.stamp
   const [currency, setCurrencyState] = useState(() => {
     const stored = readStored(CURRENCY_KEY, DEFAULT_CURRENCY)
     return CURRENCY_CODES.includes(stored) ? stored : DEFAULT_CURRENCY
   })
-  const [wishlist, setWishlist] = usePersistedList(WISHLIST_KEY, MAX_WISHLIST)
-  const [compare, setCompare] = usePersistedList(COMPARE_KEY, MAX_COMPARE)
+  const [wishlist, setWishlist] = usePersistedList(WISHLIST_KEY, MAX_WISHLIST, consentStamp)
+  const [compare, setCompare] = usePersistedList(COMPARE_KEY, MAX_COMPARE, consentStamp)
   const [isCompareOpen, setIsCompareOpen] = useState(false)
   const [deliveryZone, setDeliveryZoneState] = useState(() => {
     const stored = readStored(DELIVERY_ZONE_KEY, '')
     return DELIVERY_ZONES.includes(stored) ? stored : ''
   })
   const [recentSearches, setRecentSearches] = useState(readSearches)
+
+  // Apres un choix de consentement : les preferences et l'historique courants sont enregistres (ou effaces)
+  useEffect(() => {
+    writeStored(CURRENCY_KEY, currency)
+    writeStored(DELIVERY_ZONE_KEY, deliveryZone)
+    writeStored(SEARCHES_KEY, recentSearches)
+    // Uniquement au changement de consentement : les autres ecritures ont lieu dans les actions
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [consentStamp])
 
   const setDeliveryZone = useCallback((zone) => {
     const next = DELIVERY_ZONES.includes(zone) ? zone : ''

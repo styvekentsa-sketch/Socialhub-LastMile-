@@ -1,6 +1,8 @@
 // Panier du portail public, conserve dans le navigateur du visiteur (localStorage).
 // Commodite par visiteur uniquement : le paiement relit toujours les prix et stocks reels cote serveur.
 // Le stockage peut etre indisponible (navigation privee, donnees bloquees) : chaque acces est protege.
+import { isStorageAllowed } from '../consent.js'
+
 const STORAGE_KEY = 'last-mile-marketplace-cart'
 const MAX_LINES = 50
 export const MAX_QUANTITY = 99
@@ -33,6 +35,11 @@ export const loadCart = () => {
 
 export const saveCart = (lines) => {
   try {
+    // Categorie « achats » refusee (ou pas encore choisie) : le panier vit seulement dans l'onglet
+    if (!isStorageAllowed(STORAGE_KEY)) {
+      window.localStorage.removeItem(STORAGE_KEY)
+      return
+    }
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(lines.slice(0, MAX_LINES)))
   } catch {
     // Stockage indisponible : le panier reste valable pour la session en cours

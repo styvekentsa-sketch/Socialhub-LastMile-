@@ -78,3 +78,6 @@ export const passwordChangeRateLimiter = createRateLimiter({
   max: 10,
   keyGenerator: (req) => `user:${req.user?.id ?? req.ip}`
 });
+
+// Photos de repere de livraison (route publique) : 10 envois par quart d'heure et par adresse IP
+export const landmarkPhotoRateLimiter = createRateLimiter({ name: 'photos de repere', windowMs: 15 * 60 * 1000, max: 10 });

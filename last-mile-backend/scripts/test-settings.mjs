@@ -44,7 +44,7 @@ const login = async (email, password) => (await call('POST', '/auth/login', { bo
 // ---------- Comptes de test ----------
 const sfx = Date.now().toString(36);
 const PASSWORD = 'Initial#2026x';
-const created = { users: [], products: [] };
+const created = { users: [], products: [], orders: [] };
 const accounts = {};
 
 try {
@@ -170,7 +170,7 @@ try {
     assert.equal(res.json.shop.status, 'paused');
     assert.equal((await call('GET', `/marketplace/shops/${newSlug}`)).json.shop.paused, true);
     const checkout = await call('POST', '/public/checkout', {
-      body: { shop_slug: newSlug, cart: [{ product_id: created.products[0], quantity: 1 }], customer: { name: 'Client Test', phone: '+237 699 00 00 09', district: 'Akwa' }, payment_method: 'orange_money' }
+      body: { shop_slug: newSlug, cart: [{ product_id: created.products[0], quantity: 1 }], customer: { name: 'Client Test', phone: '+237 699 00 00 09', district: 'Akwa', landmark: 'Immeuble jaune apres le carrefour' }, payment_method: 'orange_money' }
     });
     assert.equal(checkout.status, 409, JSON.stringify(checkout.json));
     const [[{ stock }]] = await pool.query('SELECT stock FROM products WHERE id = ?', [created.products[0]]);
@@ -252,9 +252,96 @@ try {
       assert.equal((await call('PUT', '/settings/notifications', { token: driver.token, body })).status, 400, JSON.stringify(body));
     }
   });
+
+  // ===== Consentement a l'inscription =====
+  await test('inscription marchand sans acceptation des CGU -> 400 TERMS_REQUIRED', async () => {
+    const { status, json } = await call('POST', '/auth/register', { body: { name: 'Sans CGU', email: `noterms-${sfx}@test.local`, password: PASSWORD, phone: '+237 690 11 11 11', role: 'merchant' } });
+    assert.equal(status, 400);
+    assert.equal(json.code, 'TERMS_REQUIRED');
+    const [rows] = await pool.query('SELECT id FROM users WHERE email = ?', [`noterms-${sfx}@test.local`]);
+    assert.equal(rows.length, 0, 'aucun compte cree');
+  });
+  await test('inscription livreur avec CGU acceptees : terms_accepted_at et version enregistres', async () => {
+    const email = `terms-driver-${sfx}@test.local`;
+    const { status } = await call('POST', '/auth/register', { body: { name: 'Livreur CGU', email, password: PASSWORD, phone: '+237 690 22 22 22', role: 'driver', accept_terms: true } });
+    assert.equal(status, 201);
+    const [[row]] = await pool.query('SELECT id, terms_accepted_at, terms_version FROM users WHERE email = ?', [email]);
+    created.users.push(row.id);
+    assert.ok(row.terms_accepted_at, 'date d acceptation');
+    assert.match(row.terms_version, /^\d{4}-\d{2}-\d{2}$/);
+    const token = (await login(email, PASSWORD)).json.token;
+    const settings = (await call('GET', '/settings/profile', { token })).json;
+    assert.ok(settings.profile.terms_accepted_at, 'restituee dans les parametres');
+    accounts.termsDriver = { id: row.id, email, token };
+  });
+
+  // ===== Droit a l'oubli =====
+  await test('suppression de compte : mot de passe incorrect -> 400, confirmation absente -> 400', async () => {
+    const { termsDriver } = accounts;
+    assert.equal((await call('DELETE', '/settings/account', { token: termsDriver.token, body: { password: 'Mauvais#2026x', confirm: true } })).status, 400);
+    assert.equal((await call('DELETE', '/settings/account', { token: termsDriver.token, body: { password: PASSWORD } })).status, 400);
+    assert.equal((await call('GET', '/settings/profile', { token: termsDriver.token })).status, 200, 'compte intact');
+  });
+  await test('suppression de compte : livraison en cours -> 409 ACTIVE_ORDERS', async () => {
+    const { termsDriver } = accounts;
+    const [order] = await pool.query(
+      `INSERT INTO orders (merchant_id, driver_id, client_name, client_phone, delivery_address, latitude, longitude, status, payment_status, checkout_total)
+      VALUES (?, ?, 'Client Oubli', '+237 699 55 55 55', 'Akwa, Douala', 4.05, 9.70, 'in_transit', 'paid', 5000)`,
+      [accounts.other.id, termsDriver.id]
+    );
+    created.orders = [order.insertId];
+    const { status, json } = await call('DELETE', '/settings/account', { token: termsDriver.token, body: { password: PASSWORD, confirm: true } });
+    assert.equal(status, 409);
+    assert.equal(json.code, 'ACTIVE_ORDERS');
+    await pool.query("UPDATE orders SET status = 'delivered' WHERE id = ?", [order.insertId]);
+  });
+  await test('suppression de compte : anonymisation, sessions revoquees, connexion impossible, commande conservee', async () => {
+    const { termsDriver } = accounts;
+    await pool.query('INSERT INTO driver_positions (driver_id, latitude, longitude) VALUES (?, 4.05, 9.70)', [termsDriver.id]);
+    const { status } = await call('DELETE', '/settings/account', { token: termsDriver.token, body: { password: PASSWORD, confirm: true } });
+    assert.equal(status, 200);
+    const [[row]] = await pool.query('SELECT name, email, phone, avatar, deleted_at FROM users WHERE id = ?', [termsDriver.id]);
+    assert.equal(row.name, 'Compte supprime');
+    assert.match(row.email, /@anonymized\.invalid$/);
+    assert.equal(row.phone, '');
+    assert.ok(row.deleted_at);
+    assert.equal((await call('GET', '/settings/profile', { token: termsDriver.token })).status, 401, 'jeton revoque');
+    assert.equal((await login(termsDriver.email, PASSWORD)).status, 401, 'connexion impossible');
+    const [positions] = await pool.query('SELECT id FROM driver_positions WHERE driver_id = ?', [termsDriver.id]);
+    assert.equal(positions.length, 0, 'position GPS effacee');
+    const [[order]] = await pool.query('SELECT driver_id, checkout_total, status FROM orders WHERE id = ?', [created.orders[0]]);
+    assert.equal(order.driver_id, termsDriver.id, 'commande conservee et toujours rattachee');
+    assert.equal(Number(order.checkout_total), 5000, 'montant intact');
+  });
+  await test('suppression de compte marchand : boutique retiree de la marketplace, jetons sociaux effaces', async () => {
+    const { other } = accounts;
+    await pool.query(
+      "INSERT INTO merchant_social_channels (merchant_id, platform, channel_name, credentials_json) VALUES (?, 'telegram', 'Canal test', '{}')",
+      [other.id]
+    );
+    const before = await call('GET', `/marketplace/shops/${other.slug}`);
+    assert.equal(before.status, 200);
+    const { status } = await call('DELETE', '/settings/account', { token: other.token, body: { password: PASSWORD, confirm: true } });
+    assert.equal(status, 200);
+    assert.equal((await call('GET', `/marketplace/shops/${other.slug}`)).status, 404, 'vitrine retiree');
+    const [channels] = await pool.query('SELECT id FROM merchant_social_channels WHERE merchant_id = ?', [other.id]);
+    assert.equal(channels.length, 0, 'jetons sociaux effaces');
+    const [[order]] = await pool.query('SELECT merchant_id FROM orders WHERE id = ?', [created.orders[0]]);
+    assert.equal(order.merchant_id, other.id, 'commande du marchand conservee');
+  });
+  await test('suppression de compte : administrateur refuse (403)', async () => {
+    const [[admin]] = await pool.query("SELECT id FROM users WHERE role = 'admin' AND deleted_at IS NULL ORDER BY id LIMIT 1");
+    const jwt = require('jsonwebtoken');
+    const [[{ token_version: tv }]] = await pool.query('SELECT token_version FROM users WHERE id = ?', [admin.id]);
+    const adminToken = jwt.sign({ id: admin.id, role: 'admin', tv }, process.env.JWT_SECRET, { expiresIn: '1m' });
+    const { status, json } = await call('DELETE', '/settings/account', { token: adminToken, body: { password: 'x', confirm: true } });
+    assert.equal(status, 403);
+    assert.equal(json.code, 'ADMIN_ACCOUNT');
+  });
 } catch (error) {
   results.push(`FAIL preparation : ${error.stack}`);
 } finally {
+  if (created.orders?.length) await pool.query(`DELETE FROM orders WHERE id IN (${created.orders.map(() => '?').join(',')})`, created.orders);
   if (created.products.length) await pool.query(`DELETE FROM products WHERE id IN (${created.products.map(() => '?').join(',')})`, created.products);
   if (created.users.length) await pool.query(`DELETE FROM users WHERE id IN (${created.users.map(() => '?').join(',')})`, created.users);
   console.log(`\nNettoyage : ${created.users.length} comptes et ${created.products.length} produit de test supprimes.`);

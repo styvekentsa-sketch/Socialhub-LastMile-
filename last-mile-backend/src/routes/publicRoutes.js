@@ -6,8 +6,9 @@ import {
   listShops,
   trackParcel
 } from '../controllers/marketplaceController.js';
-import { checkout, getPublicPayment, getPublicShop } from '../controllers/publicController.js';
-import { productSearchRateLimiter, trackingRateLimiter } from '../middlewares/rateLimiter.js';
+import { checkout, getPublicPayment, getPublicShop, uploadLandmarkPhoto } from '../controllers/publicController.js';
+import { landmarkPhotoUpload } from '../config/landmarkStorage.js';
+import { landmarkPhotoRateLimiter, productSearchRateLimiter, trackingRateLimiter } from '../middlewares/rateLimiter.js';
 
 const router = express.Router();
 
@@ -15,6 +16,7 @@ const router = express.Router();
 router.get('/shops/:slug', getPublicShop);
 router.get('/payments/:reference', getPublicPayment);
 router.post('/checkout', checkout);
+router.post('/landmark-photos', landmarkPhotoRateLimiter, landmarkPhotoUpload, uploadLandmarkPhoto);
 
 // Marketplace publique (sans connexion, sans donnees de contact des marchands)
 router.get('/marketplace', getMarketplaceHome);

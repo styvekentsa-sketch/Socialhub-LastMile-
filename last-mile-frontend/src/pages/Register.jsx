@@ -90,6 +90,7 @@ export default function Register({ installControl }) {
     phone: '',
     password: '',
     passwordConfirmation: '',
+    acceptTerms: false,
     role: ROLE_FROM_QUERY[searchParams.get('role')?.toLowerCase()] || 'merchant',
   }))
   const [showPasswords, setShowPasswords] = useState(false)
@@ -119,6 +120,11 @@ export default function Register({ installControl }) {
       return
     }
 
+    if (!form.acceptTerms) {
+      setToast({ type: 'error', message: t('register.termsRequired') })
+      return
+    }
+
     setIsSubmitting(true)
 
     try {
@@ -128,6 +134,8 @@ export default function Register({ installControl }) {
         phone: form.phone,
         password: form.password,
         role: form.role,
+        // Acceptation explicite enregistree cote serveur (terms_accepted_at, version des conditions)
+        accept_terms: form.acceptTerms,
       })
 
       setToast({ type: 'success', message: t('register.success') })
@@ -137,6 +145,7 @@ export default function Register({ installControl }) {
         phone: '',
         password: '',
         passwordConfirmation: '',
+        acceptTerms: false,
         role: 'merchant',
       })
       redirectTimerRef.current = window.setTimeout(() => {
@@ -281,6 +290,20 @@ export default function Register({ installControl }) {
                 </span>
               </motion.label>
             </div>
+
+            <motion.label variants={itemVariants} className="mt-5 flex cursor-pointer items-start gap-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+              <input
+                type="checkbox"
+                name="acceptTerms"
+                checked={form.acceptTerms}
+                onChange={(event) => setForm((current) => ({ ...current, acceptTerms: event.target.checked }))}
+                required
+                className="mt-0.5 size-4 shrink-0 accent-amber-500"
+              />
+              <span>
+                {t('register.acceptPrefix')} <a href="/terms" target="_blank" rel="noreferrer" className="font-medium text-amber-600 underline underline-offset-2 hover:text-amber-500 dark:text-amber-400">{t('register.termsLink')}</a> {t('register.and')} <a href="/privacy-policy" target="_blank" rel="noreferrer" className="font-medium text-amber-600 underline underline-offset-2 hover:text-amber-500 dark:text-amber-400">{t('register.privacyLink')}</a>.
+              </span>
+            </motion.label>
 
             <motion.div variants={itemVariants} className="mt-auto pt-6">
               <motion.button

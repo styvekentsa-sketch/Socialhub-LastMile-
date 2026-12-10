@@ -1,10 +1,68 @@
-import { CircleCheck, MapPin, Moon, Sun, Trash2, X } from 'lucide-react'
+import { CircleCheck, MapPin, Moon, ShieldCheck, Sun, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useCart } from '../cart/cartContext.js'
 import { useCompare, useCurrency, usePreferences, useWishlist } from '../collections/collectionsContext.js'
 import { DELIVERY_ZONES } from '../constants.js'
 import { CURRENCIES, CURRENCY_CODES } from '../currency/currencyConfig.js'
+import { useConsent } from '../consent/consentContext.js'
 import { useMarketplaceText } from '../i18n.js'
+
+function ConsentSwitch({ checked, onChange, label, description, disabled = false }) {
+  return (
+    <div className="flex items-start justify-between gap-4 px-3 py-3">
+      <div>
+        <p className="text-sm text-white">{label}</p>
+        <p className="mt-0.5 text-xs text-zinc-500">{description}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${checked ? 'bg-amber-500' : 'bg-zinc-700'}`}
+      >
+        <span className={`inline-block size-5 rounded-full bg-[#fff] shadow transition-transform ${checked ? 'translate-x-5.5' : 'translate-x-0.5'}`} />
+      </button>
+    </div>
+  )
+}
+
+// Monte a chaque ouverture du tiroir : l'etat local repart du choix enregistre
+function PrivacySection() {
+  const { t } = useMarketplaceText()
+  const consent = useConsent()
+  const [choice, setChoice] = useState(() => ({
+    preferences: Boolean(consent?.consent?.preferences),
+    shopping: Boolean(consent?.consent?.shopping),
+  }))
+  const [saved, setSaved] = useState(false)
+  if (!consent) return null
+
+  const save = () => {
+    consent.decide(choice)
+    setSaved(true)
+  }
+
+  return (
+    <section id="mk-prefs-privacy" aria-labelledby="mk-prefs-privacy-title" className="scroll-mt-4">
+      <h3 id="mk-prefs-privacy-title" className="flex items-center gap-2 text-sm font-semibold text-white"><ShieldCheck aria-hidden="true" size={15} />{t('consent.sectionTitle')}</h3>
+      <p className="mt-1 text-xs text-zinc-500">{t(consent.hasDecided ? 'consent.sectionDecided' : 'consent.sectionPending')}</p>
+      <div className="mt-3 divide-y divide-zinc-800 rounded-lg border border-zinc-800">
+        <ConsentSwitch checked disabled onChange={() => undefined} label={t('consent.necessary')} description={t('consent.necessaryText')} />
+        <ConsentSwitch checked={choice.preferences} onChange={(value) => { setChoice((c) => ({ ...c, preferences: value })); setSaved(false) }} label={t('consent.preferences')} description={t('consent.preferencesText')} />
+        <ConsentSwitch checked={choice.shopping} onChange={(value) => { setChoice((c) => ({ ...c, shopping: value })); setSaved(false) }} label={t('consent.shopping')} description={t('consent.shoppingText')} />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button type="button" onClick={save} className="h-9 rounded-lg bg-[var(--mk-contrast)] px-4 text-sm font-semibold text-[var(--mk-on-contrast)] hover:bg-[var(--mk-contrast-hover)]">{t('consent.save')}</button>
+        <Link to="/privacy-policy" className="text-xs text-zinc-400 underline underline-offset-4 hover:text-white">{t('consent.learnMore')}</Link>
+      </div>
+      {saved && <p role="status" className="mt-2 flex items-center gap-2 text-sm text-emerald-400"><CircleCheck aria-hidden="true" size={15} />{t('consent.saved')}</p>}
+    </section>
+  )
+}
 
 const segmentClass = (isActive) => `inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-md text-sm transition-colors ${isActive ? 'bg-zinc-800 font-semibold text-white' : 'text-zinc-400 hover:text-white'}`
 
@@ -12,7 +70,7 @@ const segmentClass = (isActive) => `inline-flex h-9 flex-1 items-center justify-
  * Preferences de navigation de l'acheteur (stockees dans ce navigateur uniquement) :
  * theme, devise, quartier de livraison par defaut et effacement des donnees locales.
  */
-export default function PreferencesDrawer({ isOpen, onClose, theme, onThemeChange }) {
+export default function PreferencesDrawer({ isOpen, onClose, theme, onThemeChange, focusSection = null }) {
   const { t } = useMarketplaceText()
   const { currency, setCurrency } = useCurrency()
   const preferences = usePreferences()
@@ -25,10 +83,12 @@ export default function PreferencesDrawer({ isOpen, onClose, theme, onThemeChang
   useEffect(() => {
     if (!isOpen) return undefined
     closeRef.current?.focus()
+    // Ouvert depuis le bandeau « Personnaliser » : la section Confidentialite est amenee a l'ecran
+    if (focusSection) document.getElementById(`mk-prefs-${focusSection}`)?.scrollIntoView({ block: 'start' })
     const onKeyDown = (event) => { if (event.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, onClose])
+  }, [isOpen, onClose, focusSection])
 
   if (!isOpen) return null
 
@@ -97,6 +157,8 @@ export default function PreferencesDrawer({ isOpen, onClose, theme, onThemeChang
             </label>
             <p className="mt-2 text-xs text-zinc-500">{t('prefs.zoneHelp')}</p>
           </section>
+
+          <div className="border-t border-zinc-800 pt-6"><PrivacySection /></div>
 
           <section aria-labelledby="mk-prefs-data" className="border-t border-zinc-800 pt-6">
             <h3 id="mk-prefs-data" className="text-sm font-semibold text-white">{t('prefs.dataTitle')}</h3>

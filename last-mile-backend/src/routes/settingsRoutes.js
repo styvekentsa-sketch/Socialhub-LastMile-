@@ -1,5 +1,6 @@
 import express from 'express';
 import {
+  deleteAccount,
   getSettings,
   revokeOtherSessions,
   updateNotificationSettings,
@@ -18,5 +19,7 @@ router.put('/profile', updateSettingsProfile);
 router.put('/password', passwordChangeRateLimiter, updatePassword);
 router.post('/sessions/revoke-others', revokeOtherSessions);
 router.put('/notifications', updateNotificationSettings);
+// Droit a l'oubli : meme limiteur que le mot de passe (re-authentification)
+router.delete('/account', passwordChangeRateLimiter, deleteAccount);
 
 export default router;

@@ -43,3 +43,8 @@ export const isTokenCurrent = async (decoded) => {
   const current = await getTokenVersion(decoded.id);
   return current !== null && Number(decoded.tv || 0) === current;
 };
+
+/** Oublie la version en cache (apres une mise a jour directe de token_version en base). */
+export const forgetTokenVersion = (userId) => {
+  cache.delete(Number(userId));
+};

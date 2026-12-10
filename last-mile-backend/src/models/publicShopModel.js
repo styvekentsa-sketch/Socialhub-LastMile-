@@ -1,4 +1,5 @@
 import pool from '../config/db.js';
+import { generateDeliveryPin } from '../utils/deliveryLandmark.js';
 import { insertWithTrackingCode } from '../utils/trackingCode.js';
 
 const createDomainError = (message, statusCode) => {
@@ -102,6 +103,8 @@ export const PublicShopModel = {
         .map((item) => `${item.quantity}x ${item.name}`)
         .join('; ');
       const total = totalCents / 100;
+      // Code secret de remise, unique parmi les commandes en cours
+      const deliveryPinCode = await generateDeliveryPin(connection);
       const { result: [orderResult], trackingCode } = await insertWithTrackingCode((code) => connection.query(
         `INSERT INTO orders (
           tracking_code,
@@ -112,6 +115,11 @@ export const PublicShopModel = {
           delivery_address,
           latitude,
           longitude,
+          delivery_lat,
+          delivery_lng,
+          landmark_description,
+          landmark_photo_url,
+          delivery_pin_code,
           description,
           status,
           payment_status,
@@ -119,7 +127,7 @@ export const PublicShopModel = {
           payment_reference,
           payment_provider,
           checkout_total
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, 'flutterwave', ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, 'flutterwave', ?)`,
         [
           code,
           shop.id,
@@ -129,6 +137,11 @@ export const PublicShopModel = {
           delivery.district,
           delivery.latitude,
           delivery.longitude,
+          delivery.point?.latitude ?? null,
+          delivery.point?.longitude ?? null,
+          delivery.landmark,
+          delivery.photoKey ?? null,
+          deliveryPinCode,
           description,
           paymentStatus,
           paymentMethod,
@@ -164,6 +177,7 @@ export const PublicShopModel = {
         items,
         orderId: orderResult.insertId,
         trackingCode,
+        deliveryPinCode,
         paymentMethod,
         paymentReference,
         paymentStatus,
@@ -193,6 +207,8 @@ export const PublicShopModel = {
       `SELECT
         o.id AS order_id,
         o.tracking_code,
+        o.delivery_pin_code,
+        o.landmark_description,
         o.merchant_id,
         o.client_name,
         o.client_phone,
@@ -248,7 +264,7 @@ export const PublicShopModel = {
       }
 
       const [orders] = await connection.query(
-        `SELECT id, merchant_id, payment_method, checkout_total
+        `SELECT id, merchant_id, payment_method, checkout_total, tracking_code, delivery_pin_code
         FROM orders
         WHERE payment_reference = ?
         LIMIT 1`,
@@ -259,6 +275,8 @@ export const PublicShopModel = {
       await connection.commit();
 
       return order ? {
+        trackingCode: order.tracking_code,
+        deliveryPinCode: order.delivery_pin_code,
         merchantId: order.merchant_id,
         orderId: order.id,
         paymentMethod: order.payment_method,

@@ -232,6 +232,10 @@ function CheckoutSheet({ amount, cartItems, checkout, countdown, error, isLoadin
 
           {error && <p className="rounded-md border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-rose-600 dark:text-rose-300">{error}</p>}
 
+          <p className="text-[11px] leading-relaxed text-zinc-500">
+            {t('socialHub.legalPrefix')} <a href="/terms" target="_blank" rel="noreferrer" className="font-medium text-amber-600 underline underline-offset-2 hover:text-amber-500 dark:text-amber-400">{t('socialHub.termsLink')}</a> {t('socialHub.and')} <a href="/privacy-policy" target="_blank" rel="noreferrer" className="font-medium text-amber-600 underline underline-offset-2 hover:text-amber-500 dark:text-amber-400">{t('socialHub.privacyLink')}</a>.
+          </p>
+
           <motion.button type="submit" whileTap={isLoading ? undefined : { scale: 0.98 }} disabled={isLoading} className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-amber-500 px-4 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-400 disabled:opacity-60">
             {isLoading ? <LoaderCircle aria-hidden="true" className="animate-spin" size={18} /> : <WalletCards aria-hidden="true" size={18} />}
             {isLoading ? t('socialHub.processing') : t('socialHub.payAmount', { amount: formatAmount(amount, language) })}

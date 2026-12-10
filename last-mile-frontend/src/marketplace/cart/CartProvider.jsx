@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useConsent } from '../consent/consentContext.js'
 import { CartContext } from './cartContext.js'
 import { loadCart, MAX_QUANTITY, saveCart } from './cartStorage.js'
 
@@ -11,9 +12,12 @@ export default function CartProvider({ children }) {
   // Confirmation affichee apres un ajout (cle unique pour relancer le minuteur)
   const [notice, setNotice] = useState(null)
 
+  const consentStamp = useConsent()?.stamp
+
+  // consentStamp : un nouveau choix de consentement reecrit (ou efface) le panier courant
   useEffect(() => {
     saveCart(lines)
-  }, [lines])
+  }, [lines, consentStamp])
 
   // Synchronisation entre onglets (ex. panier vide par le paiement dans un autre onglet)
   useEffect(() => {

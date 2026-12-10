@@ -38,7 +38,7 @@ const removeFile = async (filePath) => {
   }
 };
 
-const removeStoredAvatar = async (avatarPath) => {
+export const removeStoredAvatar = async (avatarPath) => {
   if (!avatarPath?.startsWith(AVATAR_PUBLIC_PREFIX)) {
     return;
   }

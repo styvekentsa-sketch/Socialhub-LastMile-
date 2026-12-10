@@ -24,7 +24,10 @@ const { default: pool } = await import(pathToFileURL(join(backend, 'src/config/d
 const PORT = 3099;
 const BASE = `http://127.0.0.1:${PORT}`;
 const ADMIN_ID = 1, DRIVER_ID = 2, MERCHANT_ID = 3, SHOP_SLUG = 'merchant-3';
-const token = (id, role) => jwt.sign({ id, role }, process.env.JWT_SECRET, { expiresIn: '10m' });
+// Jetons signes avec la version de session courante (claim tv) : un jeton sans version est refuse si le compte a revoque ses sessions
+const [versionRows] = await pool.query('SELECT id, token_version FROM users WHERE id IN (?, ?, ?)', [ADMIN_ID, DRIVER_ID, MERCHANT_ID]);
+const tokenVersionOf = (id) => Number(versionRows.find((row) => row.id === id)?.token_version || 0);
+const token = (id, role) => jwt.sign({ id, role, tv: tokenVersionOf(id) }, process.env.JWT_SECRET, { expiresIn: '10m' });
 const T = { admin: token(ADMIN_ID, 'admin'), driver: token(DRIVER_ID, 'driver'), merchant: token(MERCHANT_ID, 'merchant') };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -87,7 +90,7 @@ const runScenario = async (label) => {
 
   const checkout = await call('POST', '/api/public/checkout', null, {
     shop_slug: SHOP_SLUG, payment_method: 'orange_money',
-    customer: { name: 'Acheteur Fictif', phone: '+237 699 11 11 11', email: 'fictif@example.com', district: 'Akwa' },
+    customer: { name: 'Acheteur Fictif', phone: '+237 699 11 11 11', email: 'fictif@example.com', district: 'Akwa', landmark: 'Boutique rouge a cote de la station' },
     cart: [{ product_id: product.id, quantity: 1 }]
   });
   const shopOrderId = checkout.json?.order_id ?? checkout.json?.orderId ?? checkout.json?.order?.order_id;

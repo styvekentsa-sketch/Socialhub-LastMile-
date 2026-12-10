@@ -10,6 +10,7 @@ import {
   Save,
   ShieldCheck,
   Store,
+  Trash2,
   UserRound,
 } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
@@ -204,6 +205,69 @@ function ProfileTab({ settings, onSaved }) {
   )
 }
 
+// Suppression du compte (droit a l'oubli) : mot de passe + case de confirmation explicite
+function DeleteAccountSection() {
+  const { t } = useLanguage()
+  const { logout } = useAuth()
+  const [step, setStep] = useState('idle') // idle | confirm | working
+  const [password, setPassword] = useState('')
+  const [understood, setUnderstood] = useState(false)
+  const [feedback, setFeedback] = useState(null)
+
+  const submit = async (event) => {
+    event.preventDefault()
+    if (!password || !understood) return
+    setStep('working')
+    setFeedback(null)
+    try {
+      await settingsService.deleteAccount(password)
+      // Session videe puis rechargement complet vers l'accueil : la transition animee de l'espace prive
+      // garderait sinon la route protegee montee, qui redirigerait vers /login
+      logout()
+      window.location.replace('/')
+    } catch (error) {
+      const code = error.response?.data?.code
+      const message = code === 'ACTIVE_ORDERS' ? getApiErrorMessage(error, t('settings.deleteActive'))
+        : code === 'ADMIN_ACCOUNT' ? t('settings.deleteAdmin')
+          : code === 'INVALID_CURRENT_PASSWORD' ? t('settings.deleteWrongPassword')
+            : getApiErrorMessage(error, t('settings.saveError'))
+      setFeedback({ type: 'error', message })
+      setStep('confirm')
+    }
+  }
+
+  return (
+    <section className="rounded-lg border border-rose-500/30 bg-white p-5 dark:bg-zinc-900 sm:p-6" aria-labelledby="settings-delete">
+      <h3 id="settings-delete" className="flex items-center gap-2 text-sm font-semibold text-rose-600 dark:text-rose-400"><Trash2 aria-hidden="true" size={16} />{t('settings.dangerTitle')}</h3>
+      <p className="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">{t('settings.dangerText')}</p>
+      {step === 'idle' ? (
+        <button type="button" onClick={() => setStep('confirm')} className="mt-4 inline-flex h-10 items-center gap-2 rounded-md border border-rose-500/40 px-4 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400">
+          <Trash2 aria-hidden="true" size={16} />{t('settings.deleteStart')}
+        </button>
+      ) : (
+        <form onSubmit={submit} className="mt-4 grid max-w-lg gap-4" noValidate>
+          <label className="block">
+            <span className={labelClass}>{t('settings.deletePassword')}</span>
+            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" className="field" />
+          </label>
+          <label className="flex cursor-pointer items-start gap-3 text-sm text-zinc-700 dark:text-zinc-300">
+            <input type="checkbox" checked={understood} onChange={(event) => setUnderstood(event.target.checked)} className="mt-0.5 size-4 accent-rose-600" />
+            {t('settings.deleteConfirmCheck')}
+          </label>
+          <Feedback feedback={feedback} />
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={!password || !understood || step === 'working'} className="inline-flex h-10 items-center gap-2 rounded-md bg-rose-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-rose-500 disabled:opacity-50">
+              {step === 'working' ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : <Trash2 aria-hidden="true" size={16} />}
+              {t('settings.deleteConfirm')}
+            </button>
+            <button type="button" onClick={() => { setStep('idle'); setPassword(''); setUnderstood(false); setFeedback(null) }} className="inline-flex h-10 items-center rounded-md px-4 text-sm text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white">{t('settings.cancel')}</button>
+          </div>
+        </form>
+      )}
+    </section>
+  )
+}
+
 // ---------------------------------------------------------------- Securite
 function SecurityTab({ settings }) {
   const { t, language } = useLanguage()
@@ -331,7 +395,16 @@ function SecurityTab({ settings }) {
           <Feedback feedback={revokeFeedback} />
         </div>
         <p className="mt-3 text-xs text-zinc-500">{t('settings.revokeHelp')}</p>
+        <p className="mt-4 border-t border-zinc-200 pt-4 text-xs text-zinc-500 dark:border-zinc-800">
+          {settings.profile.terms_accepted_at
+            ? t('settings.termsAccepted', { date: formatDate(settings.profile.terms_accepted_at), version: settings.profile.terms_version })
+            : t('settings.termsNotRecorded', { version: '2026-12-10' })}
+          {' · '}
+          <a href="/terms" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-200">{t('settings.legalLinks')}</a>
+        </p>
       </section>
+
+      {settings.profile.role !== 'admin' && <DeleteAccountSection />}
     </div>
   )
 }

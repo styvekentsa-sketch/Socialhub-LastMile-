@@ -3,3 +3,6 @@ node_modules/
 .env
 .env.local
 dist/
+
+# Photos de reperes de livraison (donnees personnelles des clients) : jamais dans le depot
+last-mile-backend/storage/

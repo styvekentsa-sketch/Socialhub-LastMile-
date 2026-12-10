@@ -40,6 +40,7 @@ const MarketplacePartner = lazy(() => import('./marketplace/pages/PartnerPage.js
 const MarketplaceNotFound = lazy(() => import('./marketplace/pages/NotFoundPage.jsx'))
 const MarketplaceShop = lazy(() => import('./marketplace/pages/ShopPage.jsx'))
 const MarketplaceWishlist = lazy(() => import('./marketplace/pages/WishlistPage.jsx'))
+const MarketplaceLegal = lazy(() => import('./marketplace/pages/LegalPage.jsx'))
 
 // Premier segment d'URL des pages qui ne relevent pas du portail public
 const PRIVATE_SEGMENTS = new Set(['espace', 'orders', 'create', 'catalog', 'social', 'tracking', 'deliveries', 'map', 'profile'])
@@ -76,6 +77,8 @@ function AnimatedRoutes() {
           <Route path="boutiques" element={<MarketplaceShops />} />
           <Route path="shop/:slug" element={<MarketplaceShop />} />
           <Route path="wishlist" element={<MarketplaceWishlist />} />
+          <Route path="privacy-policy" element={<MarketplaceLegal key="privacy" doc="privacy" />} />
+          <Route path="terms" element={<MarketplaceLegal key="terms" doc="terms" />} />
           <Route path="suivi" element={<MarketplaceTracking />} />
           <Route path="suivi/:code" element={<MarketplaceTracking />} />
           <Route path="devenir-partenaire" element={<MarketplacePartner />} />

@@ -1,9 +1,12 @@
 // FILE: src/controllers/authController.js
 import bcrypt from 'bcrypt';
+import { TERMS_VERSION } from '../config/legal.js';
 import UserModel from '../models/userModel.js';
 import { signSessionToken } from '../utils/authToken.js';
 
 const ALLOWED_REGISTRATION_ROLES = new Set(['merchant', 'driver', 'client']);
+// Roles professionnels : acceptation explicite des CGU et de la politique de confidentialite requise
+const ROLES_REQUIRING_TERMS = new Set(['merchant', 'driver']);
 
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0;
 
@@ -40,6 +43,15 @@ export const register = async (req, res) => {
       return res.status(400).json({ message: 'Role invalide.' });
     }
 
+    const termsAccepted = req.body.accept_terms === true;
+
+    if (ROLES_REQUIRING_TERMS.has(normalizedRole) && !termsAccepted) {
+      return res.status(400).json({
+        message: 'Vous devez accepter les conditions generales et la politique de confidentialite.',
+        code: 'TERMS_REQUIRED'
+      });
+    }
+
     const existingUser = await UserModel.findByEmail(normalizedEmail);
 
     if (existingUser) {
@@ -52,7 +64,8 @@ export const register = async (req, res) => {
       normalizedEmail,
       hashedPassword,
       normalizedPhone,
-      normalizedRole
+      normalizedRole,
+      termsAccepted ? TERMS_VERSION : null
     );
     const createdUser = await UserModel.findById(userId);
 
@@ -76,7 +89,8 @@ export const login = async (req, res) => {
     const normalizedEmail = email.trim().toLowerCase();
     const user = await UserModel.findByEmail(normalizedEmail);
 
-    if (!user) {
+    // Compte supprime (anonymise) : meme reponse qu'un compte inconnu
+    if (!user || user.deleted_at) {
       return res.status(401).json({ message: 'Identifiants invalides.' });
     }
 

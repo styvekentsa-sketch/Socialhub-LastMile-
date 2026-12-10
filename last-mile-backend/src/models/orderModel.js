@@ -1,17 +1,23 @@
 // FILE: src/models/orderModel.js
 import pool from '../config/db.js';
+import { generateDeliveryPin } from '../utils/deliveryLandmark.js';
 import { insertWithTrackingCode } from '../utils/trackingCode.js';
 
 export const OrderModel = {
-  async create(merchantId, clientName, clientPhone, deliveryAddress, latitude, longitude, description = null) {
+  /** landmark : { point, description } facultatif ; renvoie { orderId, deliveryPinCode }. */
+  async create(merchantId, clientName, clientPhone, deliveryAddress, latitude, longitude, description = null, landmark = {}) {
     const connection = await pool.getConnection();
 
     try {
       await connection.beginTransaction();
 
+      const deliveryPinCode = await generateDeliveryPin(connection);
       const { result: [result] } = await insertWithTrackingCode((trackingCode) => connection.query(
-        'INSERT INTO orders (tracking_code, merchant_id, client_name, client_phone, delivery_address, latitude, longitude, description, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [trackingCode, merchantId, clientName, clientPhone, deliveryAddress, latitude, longitude, description, 'pending']
+        `INSERT INTO orders (tracking_code, merchant_id, client_name, client_phone, delivery_address, latitude, longitude,
+          delivery_lat, delivery_lng, landmark_description, delivery_pin_code, description, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [trackingCode, merchantId, clientName, clientPhone, deliveryAddress, latitude, longitude,
+          landmark.point?.latitude ?? null, landmark.point?.longitude ?? null, landmark.description ?? null, deliveryPinCode, description, 'pending']
       ));
 
       await connection.query(
@@ -20,7 +26,7 @@ export const OrderModel = {
       );
 
       await connection.commit();
-      return result.insertId;
+      return { orderId: result.insertId, deliveryPinCode };
     } catch (error) {
       await connection.rollback();
       throw error;

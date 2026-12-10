@@ -127,8 +127,8 @@ try {
   }
   const { A, B } = merchants;
   // Livreur reel : les jetons d'un compte inexistant sont refuses (401) avant tout controle de role
-  const [[existingDriver]] = await pool.query("SELECT id FROM users WHERE role = 'driver' ORDER BY id LIMIT 1");
-  const driverToken = existingDriver && jwt.sign({ id: existingDriver.id, role: 'driver' }, process.env.JWT_SECRET, { expiresIn: '10m' });
+  const [[existingDriver]] = await pool.query("SELECT id, token_version FROM users WHERE role = 'driver' AND deleted_at IS NULL ORDER BY id LIMIT 1");
+  const driverToken = existingDriver && jwt.sign({ id: existingDriver.id, role: 'driver', tv: Number(existingDriver.token_version) }, process.env.JWT_SECRET, { expiresIn: '10m' });
 
   // ===== Configuration des canaux =====
   await test('creation des canaux : 5 pour A, 2 pour B (201)', async () => {

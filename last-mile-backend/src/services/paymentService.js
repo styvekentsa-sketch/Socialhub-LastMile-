@@ -24,9 +24,13 @@ export const emitPaidOrder = (payment) => {
 
 export const emitPaymentConfirmed = (payment, paymentReference) => {
   const payload = emitPaidOrder(payment);
+  // Salle du paiement = le seul client (reference secrete) : code de suivi et code de remise y sont transmis,
+  // jamais aux salles marchand / administrateurs (payload ci-dessus) ni aux livreurs.
   getIO().to(`payment_${paymentReference}`).emit('payment_confirmed', {
     ...payload,
-    payment_reference: paymentReference
+    payment_reference: paymentReference,
+    tracking_code: payment.trackingCode || null,
+    delivery_pin_code: payment.deliveryPinCode || null
   });
 
   // Appele une seule fois par paiement : confirmPayment ne renvoie une commande

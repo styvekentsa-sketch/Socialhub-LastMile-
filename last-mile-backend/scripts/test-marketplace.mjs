@@ -161,7 +161,7 @@ try {
       body: JSON.stringify({
         shop_slug: SHOP, payment_method: 'orange_money', cart: [{ product_id: product.id, quantity: 1 }],
         // Quartier volontairement different du nom de la boutique de demo ("Akwa Style"), pour un controle sans ambiguite
-        customer: { name: 'Testeur Confidentiel', phone: '+237 699 55 44 33', email: 'secret@example.com', district: 'Bonamoussadi' }
+        customer: { name: 'Testeur Confidentiel', phone: '+237 699 55 44 33', email: 'secret@example.com', district: 'Bonamoussadi', landmark: 'Portail bleu face a la pharmacie' }
       })
     });
     const json = await res.json();
@@ -174,7 +174,9 @@ try {
     assert.equal(payment.json.order.tracking_code, paidCode, 'code absent de la confirmation de paiement');
   });
   await test('commande marchand : code de suivi genere automatiquement', async () => {
-    const token = jwt.sign({ id: demoShop.id, role: 'merchant' }, process.env.JWT_SECRET, { expiresIn: '5m' });
+    // Version de session courante (claim tv) : le compte de demo a pu revoquer ses sessions
+    const [[{ token_version: tv }]] = await pool.query('SELECT token_version FROM users WHERE id = ?', [demoShop.id]);
+    const token = jwt.sign({ id: demoShop.id, role: 'merchant', tv }, process.env.JWT_SECRET, { expiresIn: '5m' });
     const res = await fetch(`http://127.0.0.1:${PORT}/api/orders`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ client_name: 'Client Test', client_phone: '+237 699 00 00 77', delivery_address: 'Rue Test, Akwa', latitude: 4.05, longitude: 9.70 })

@@ -24,6 +24,12 @@ const settingsService = {
     return response.data
   },
 
+  /** Droit a l'oubli : desactive et anonymise le compte (re-authentification par mot de passe). */
+  async deleteAccount(password) {
+    const response = await api.delete('/api/settings/account', { data: { password, confirm: true } })
+    return response.data
+  },
+
   async updateNotifications(notifications, language) {
     const response = await api.put('/api/settings/notifications', { notifications, language })
     return response.data

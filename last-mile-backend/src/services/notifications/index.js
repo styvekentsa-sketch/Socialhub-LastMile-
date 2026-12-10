@@ -1,4 +1,5 @@
 import { ORDER_EVENTS, orderEvents } from '../../events/orderEvents.js';
+import { registerCustomerPinSms } from './customerPinSms.js';
 import { linkedinChannel } from './linkedinService.js';
 import { messengerChannel } from './messengerService.js';
 import { smsChannel } from './smsService.js';
@@ -26,6 +27,9 @@ export const initializeNotificationChannels = () => {
       }
     });
   }
+
+  // SMS transactionnel au client (code de remise) : independant des canaux d'alertes internes
+  registerCustomerPinSms();
 
   isInitialized = true;
   NOTIFICATION_CHANNELS.forEach((channel) => console.log(channel.describe()));

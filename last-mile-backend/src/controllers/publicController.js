@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { acceptUploadedPhoto, claimPendingPhoto, deleteLandmarkPhoto, purgeStalePendingPhotos } from '../config/landmarkStorage.js';
+import { readDeliveryPoint, readLandmark } from '../utils/deliveryLandmark.js';
 import { PublicShopModel } from '../models/publicShopModel.js';
 import { initiateCardPayment, initiateMobileMoneyPayment } from '../services/flutterwaveService.js';
 import { emitPaymentConfirmed } from '../services/paymentService.js';
@@ -89,6 +91,8 @@ export const getPublicShop = async (req, res, next) => {
 
 export const checkout = async (req, res, next) => {
   let paymentReference = null;
+  let landmarkPhotoKey = null;
+  let orderCreated = false;
 
   try {
     const shopSlug = normalizeSlug(req.body.shop_slug);
@@ -128,6 +132,13 @@ export const checkout = async (req, res, next) => {
       throw createHttpError('Mode de paiement invalide.', 400);
     }
 
+    // « Pin GPS + Repere visuel » : point exact facultatif (GPS refuse = centre du quartier), repere obligatoire
+    const deliveryPoint = readDeliveryPoint(req.body.delivery_point);
+    const landmark = readLandmark(customer.landmark);
+    if (req.body.landmark_photo_id !== undefined && req.body.landmark_photo_id !== null && req.body.landmark_photo_id !== '') {
+      landmarkPhotoKey = await claimPendingPhoto(req.body.landmark_photo_id);
+    }
+
     const isMobileMoney = MOBILE_MONEY_METHODS.has(paymentMethod);
     paymentReference = randomUUID();
     const paymentStatus = 'pending';
@@ -143,12 +154,13 @@ export const checkout = async (req, res, next) => {
     const result = await PublicShopModel.checkout({
       cart: normalizeCart(req.body.cart),
       customer: normalizedCustomer,
-      delivery: { district, ...delivery },
+      delivery: { district, ...delivery, point: deliveryPoint, landmark, photoKey: landmarkPhotoKey },
       paymentMethod,
       paymentReference,
       paymentStatus,
       shopSlug
     });
+    orderCreated = true;
     let providerResult;
 
     if (isMobileMoney) {
@@ -197,8 +209,9 @@ export const checkout = async (req, res, next) => {
         id: result.orderId,
         status: 'pending',
         total: result.total,
-        // Code de suivi public : communique uniquement une fois la commande payee
-        tracking_code: providerResult.confirmed ? result.trackingCode : null
+        // Code de suivi public et code de remise : communiques uniquement une fois la commande payee
+        tracking_code: providerResult.confirmed ? result.trackingCode : null,
+        delivery_pin_code: providerResult.confirmed ? result.deliveryPinCode : null
       },
       shop: {
         id: result.shop.id,
@@ -211,6 +224,10 @@ export const checkout = async (req, res, next) => {
   } catch (error) {
     if (paymentReference) {
       await PublicShopModel.failPayment(paymentReference, error.message).catch(() => undefined);
+    }
+    // Commande non creee : la photo deja rattachee n'est plus utile
+    if (landmarkPhotoKey && !orderCreated) {
+      await deleteLandmarkPhoto(landmarkPhotoKey);
     }
 
     return next(error);
@@ -243,8 +260,9 @@ export const getPublicPayment = async (req, res, next) => {
         id: payment.order_id,
         status: 'pending',
         total: Number(payment.checkout_total),
-        // Code de suivi public : communique uniquement une fois la commande payee
-        tracking_code: payment.payment_status === 'paid' ? payment.tracking_code : null
+        // Code de suivi public et code de remise : communiques uniquement une fois la commande payee
+        tracking_code: payment.payment_status === 'paid' ? payment.tracking_code : null,
+        delivery_pin_code: payment.payment_status === 'paid' ? payment.delivery_pin_code : null
       },
       customer: {
         district: payment.delivery_address,
@@ -260,6 +278,21 @@ export const getPublicPayment = async (req, res, next) => {
       },
       items
     });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// ---------- POST /api/public/landmark-photos ----------
+// Photo facultative du repere (devanture, portail) envoyee avant la commande ; renvoie un identifiant opaque.
+export const uploadLandmarkPhoto = async (req, res, next) => {
+  try {
+    if (!req.file) {
+      throw Object.assign(new Error('Une image est requise dans le champ photo.'), { statusCode: 400 });
+    }
+    const photoId = await acceptUploadedPhoto(req.file);
+    void purgeStalePendingPhotos();
+    return res.status(201).json({ photo_id: photoId });
   } catch (error) {
     return next(error);
   }
