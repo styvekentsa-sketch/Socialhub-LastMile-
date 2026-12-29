@@ -1,7 +1,8 @@
 import { divIcon } from 'leaflet'
 import { motion } from 'framer-motion'
-import { CheckCircle2, LoaderCircle, Minus, Navigation, PackageCheck, Plus, XCircle } from 'lucide-react'
-import { useEffect, useMemo, useRef } from 'react'
+import { CheckCircle2, KeyRound, LoaderCircle, Minus, Navigation, PackageCheck, Plus, XCircle } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import PinConfirmModal from '../delivery/PinConfirmModal.jsx'
 import { MapContainer, Marker, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import { useLanguage } from '../../context/languageContext.js'
 
@@ -86,7 +87,10 @@ function MapFocus({ deliveryPosition, driverPosition }) {
   return null
 }
 
-export default function DriverInteractiveMap({ error, isUpdating, locationIssue, onStatusChange, order, position, positionAccuracy }) {
+export default function DriverInteractiveMap({ error, isUpdating, locationIssue, onDeliveryConfirmed, onStatusChange, order, position, positionAccuracy }) {
+  // Modale de validation par code PIN (commandes dotees d'un code de remise)
+  // Instantane de la commande : la modale reste affichee (succes) meme si la commande quitte la liste active
+  const [pinOrder, setPinOrder] = useState(null)
   const { t } = useLanguage()
   const mapRef = useRef(null)
   const driverLatitude = parseCoordinate(position?.[0], -90, 90)
@@ -149,16 +153,30 @@ export default function DriverInteractiveMap({ error, isUpdating, locationIssue,
     if (order.status === 'in_transit') {
       return (
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.97 }}
-            disabled={isUpdating}
-            onClick={() => runStatusChange('delivered')}
-            className="flex h-11 items-center justify-center gap-2 rounded-md bg-emerald-500 px-3 text-sm font-semibold text-zinc-950 disabled:opacity-60"
-          >
-            <CheckCircle2 aria-hidden="true" size={17} />
-            {t('driverActions.delivered')}
-          </motion.button>
+          {order.has_delivery_pin ? (
+            // Remise securisee : le code du client prouve la livraison et libere les fonds du sequestre
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              disabled={isUpdating}
+              onClick={() => setPinOrder(order)}
+              className="flex h-11 items-center justify-center gap-2 rounded-md bg-emerald-500 px-3 text-sm font-semibold text-zinc-950 disabled:opacity-60"
+            >
+              <KeyRound aria-hidden="true" size={17} />
+              {t('pinConfirm.open')}
+            </motion.button>
+          ) : (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              disabled={isUpdating}
+              onClick={() => runStatusChange('delivered')}
+              className="flex h-11 items-center justify-center gap-2 rounded-md bg-emerald-500 px-3 text-sm font-semibold text-zinc-950 disabled:opacity-60"
+            >
+              <CheckCircle2 aria-hidden="true" size={17} />
+              {t('driverActions.delivered')}
+            </motion.button>
+          )}
           <motion.button
             type="button"
             whileTap={{ scale: 0.97 }}
@@ -263,6 +281,14 @@ export default function DriverInteractiveMap({ error, isUpdating, locationIssue,
         {error && <p className="mt-2 text-xs text-rose-400">{t('driverActions.updateError')}</p>}
         {renderActions()}
       </motion.div>
+      {pinOrder && (
+        <PinConfirmModal
+          order={pinOrder}
+          t={t}
+          onClose={() => setPinOrder(null)}
+          onConfirmed={(orderId) => onDeliveryConfirmed?.(orderId)}
+        />
+      )}
     </section>
   )
 }

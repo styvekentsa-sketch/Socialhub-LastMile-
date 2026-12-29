@@ -10,6 +10,9 @@
 import bcrypt from 'bcrypt';
 import dotenv from 'dotenv';
 import pool from '../src/config/db.js';
+import { randomBytes } from 'node:crypto';
+import { EscrowModel } from '../src/models/escrowModel.js';
+import { generateDeliveryPin } from '../src/utils/deliveryLandmark.js';
 import { insertWithTrackingCode } from '../src/utils/trackingCode.js';
 
 dotenv.config();
@@ -62,27 +65,32 @@ const ORDERS = [
   {
     client: 'Client Démo A', phone: '+237 690 000 101', address: 'Rue de la Joie, Akwa, Douala',
     lat: 4.0483, lng: 9.7043, description: '2 paires de sneakers, à remettre en main propre',
+    landmark: 'Portail noir à 50 m après la boulangerie La Joie', point: [4.0489, 9.7051],
     history: [['pending', 'merchant']]
   },
   {
     client: 'Client Démo B', phone: '+237 690 000 102', address: 'Carrefour Ndokoti, Douala',
     lat: 4.0469, lng: 9.7356, description: 'Colis fragile : casque audio',
+    landmark: 'Immeuble jaune face à la pharmacie du carrefour, 2e étage porte gauche', point: [4.0474, 9.7349],
     history: [['pending', 'merchant'], ['assigned', 'admin']]
   },
   {
     client: 'Client Démo C', phone: '+237 690 000 103', address: 'Avenue Douala Manga Bell, Bonapriso, Douala',
     lat: 4.0285, lng: 9.6931, description: 'Montre connectée, paiement déjà reçu',
+    landmark: 'Villa blanche derrière la station Total, portail vert', point: [4.0291, 9.6938],
     history: [['pending', 'merchant'], ['assigned', 'admin'], ['picking', 'driver'], ['in_transit', 'driver']],
     tracked: true
   },
   {
     client: 'Client Démo D', phone: '+237 690 000 104', address: 'Rond-point Bonamoussadi, Douala',
     lat: 4.0908, lng: 9.7468, description: 'Sac à main, livré au gardien',
+    landmark: 'Maison bleue derrière l’église, porte blanche', point: [4.0915, 9.7461],
     history: [['pending', 'merchant'], ['assigned', 'admin'], ['picking', 'driver'], ['in_transit', 'driver'], ['delivered', 'driver']]
   },
   {
     client: 'Client Démo E', phone: '+237 690 000 105', address: 'Marché Ndogbong, Douala',
     lat: 4.0644, lng: 9.7418, description: 'Lunettes de soleil',
+    landmark: 'Boutique rouge à l’entrée du marché, côté taxis', point: [4.0648, 9.7423],
     history: [['pending', 'merchant'], ['assigned', 'admin'], ['picking', 'driver'], ['in_transit', 'driver'], ['delivered', 'driver']]
   },
   {
@@ -174,10 +182,13 @@ try {
     await connection.query('DELETE FROM order_items WHERE order_id IN (?)', [oldIds]);
     await connection.query('DELETE FROM orders WHERE id IN (?)', [oldIds]);
   }
+  // Sequestre : les mouvements des anciennes commandes ont ete supprimes avec elles ; soldes recalcules
+  await EscrowModel.recomputeWallet(ids.merchant, connection);
   // Avis de demo recrees a chaque execution (sinon ils s'accumuleraient)
   await connection.query('DELETE FROM product_reviews WHERE product_id IN (SELECT id FROM products WHERE merchant_id = ?)', [ids.merchant]);
 
   const created = [];
+  const buyerLinks = [];
   const now = Date.now();
   for (const [index, order] of ORDERS.entries()) {
     const status = order.history.at(-1)[0];
@@ -187,15 +198,17 @@ try {
     // Dates echelonnees sur les dernieres heures pour un tableau de bord realiste
     const createdAt = new Date(now - (ORDERS.length - index) * 47 * 60 * 1000);
 
-    // Code de suivi genere comme en production (meme generateur que OrderModel.create et le checkout)
+    // Code de remise secret et code de suivi generes comme en production (memes generateurs que le checkout)
+    const deliveryPinCode = await generateDeliveryPin(connection);
     const { result: [result], trackingCode } = await insertWithTrackingCode((code) => connection.query(
       `INSERT INTO orders (tracking_code, merchant_id, driver_id, client_name, client_phone, client_email, delivery_address, description,
-        latitude, longitude, status, payment_status, payment_method, payment_reference, payment_provider,
+        latitude, longitude, delivery_lat, delivery_lng, landmark_description, delivery_pin_code,
+        status, payment_status, payment_method, payment_reference, payment_provider,
         provider_transaction_id, payment_updated_at, checkout_total, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         code, ids.merchant, hasDriver ? ids.driver : null, order.client, order.phone, order.email || null, order.address,
-        order.description, order.lat, order.lng, status,
+        order.description, order.lat, order.lng, order.point?.[0] ?? null, order.point?.[1] ?? null, order.landmark || null, deliveryPinCode, status,
         order.shop ? 'paid' : 'pending', order.shop?.method || null,
         order.shop ? `demo-${now}-${index}` : null, order.shop ? 'local' : null,
         order.shop ? `local_demo_${index}` : null, order.shop ? createdAt : null, total, createdAt
@@ -217,6 +230,19 @@ try {
       );
     }
 
+    // Commande boutique payee : fonds bloques en sequestre, puis liberes si la remise a ete validee (code PIN)
+    let buyerLink = null;
+    if (order.shop) {
+      const token = randomBytes(16).toString('hex');
+      await connection.query('UPDATE orders SET buyer_access_token = ? WHERE id = ?', [token, orderId]);
+      buyerLink = `/suivi/${trackingCode}?acces=${token}`;
+      await EscrowModel.holdInTransaction(connection, orderId);
+      if (status === 'delivered') {
+        const [[escrowOrder]] = await connection.query('SELECT id, merchant_id, checkout_total, escrow_status FROM orders WHERE id = ? FOR UPDATE', [orderId]);
+        await EscrowModel.releaseInTransaction(connection, escrowOrder, { actorId: ids.driver, reason: 'Remise validee par code PIN' });
+      }
+    }
+
     // Avis verifies laisses par le client apres la livraison (meme regle que l'API : commande livree)
     for (const [productName, rating, author, comment] of order.reviews || []) {
       await connection.query(
@@ -226,7 +252,8 @@ try {
       );
     }
 
-    created.push({ id: orderId, status, client: order.client, suivi: trackingCode, boutique: Boolean(order.shop) });
+    created.push({ id: orderId, status, client: order.client, suivi: trackingCode, code_remise: deliveryPinCode, boutique: Boolean(order.shop) });
+    if (buyerLink) buyerLinks.push(`${order.client} : ${buyerLink}`);
   }
 
   // Position du livreur, proche de la commande en transit (fraiche pendant ~2 min cote carte)
@@ -250,6 +277,8 @@ try {
   console.log(`Mot de passe des trois comptes : ${process.env.DEMO_PASSWORD ? '(valeur de DEMO_PASSWORD)' : DEMO_PASSWORD}`);
   console.log(`${PRODUCTS.length} produits, ${created.length} commandes :`);
   console.table(created);
+  console.log('Liens de suivi prives des acheteurs (affichent le code de remise) :');
+  buyerLinks.forEach((link) => console.log('  ' + link));
 } catch (error) {
   await connection.rollback().catch(() => undefined);
   console.error('Echec du seed de demonstration :', error.message);

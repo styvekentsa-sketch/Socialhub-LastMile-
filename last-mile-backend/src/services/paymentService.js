@@ -30,7 +30,8 @@ export const emitPaymentConfirmed = (payment, paymentReference) => {
     ...payload,
     payment_reference: paymentReference,
     tracking_code: payment.trackingCode || null,
-    delivery_pin_code: payment.deliveryPinCode || null
+    delivery_pin_code: payment.deliveryPinCode || null,
+    buyer_access_token: payment.buyerAccessToken || null
   });
 
   // Appele une seule fois par paiement : confirmPayment ne renvoie une commande

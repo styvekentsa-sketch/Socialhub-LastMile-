@@ -43,10 +43,12 @@ const createHttpError = (message, statusCode) => {
  */
 export const toPrivateOrder = (order) => {
   if (!order) return order;
-  const { delivery_pin_code: _pin, landmark_photo_url: photoKey, ...rest } = order;
+  const { delivery_pin_code: _pin, landmark_photo_url: photoKey, buyer_access_token: _token, ...rest } = order;
   return {
     ...rest,
     has_delivery_pin: Boolean(_pin),
+    pin_locked: Boolean(order.pin_locked_at),
+    pin_attempts_remaining: Math.max(0, 3 - Number(order.pin_failed_attempts || 0)),
     landmark_photo: photoKey ? `/api/orders/${order.id}/landmark-photo` : null
   };
 };

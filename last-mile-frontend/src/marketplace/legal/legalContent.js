@@ -32,7 +32,7 @@ const privacyFr = {
           table: {
             head: ['Personne concernée', 'Données', 'Origine'],
             rows: [
-              ['Acheteur (sans compte)', 'Nom, numéro de téléphone, e-mail (facultatif), quartier et adresse de livraison, coordonnées GPS ou repère du point de livraison, contenu et montant de la commande, statut et référence du paiement', 'Formulaire de commande'],
+              ['Acheteur (sans compte)', 'Nom, numéro de téléphone, e-mail (facultatif), quartier de livraison, point GPS exact s’il est fourni, repère visuel (ex. « portail noir après la boulangerie ») et photo facultative du repère, contenu et montant de la commande, statut et référence du paiement, code secret de remise', 'Formulaire de commande'],
               ['Acheteur ayant laissé un avis', 'Prénom et initiale du nom (publiés), note et commentaire ; le code de suivi sert uniquement à vérifier l’achat', 'Formulaire d’avis'],
               ['Vendeur', 'Nom, e-mail, téléphone, mot de passe (haché), photo de profil, informations de la boutique, adresse de retrait ou d’entrepôt, comptes de réseaux sociaux connectés, date d’acceptation des conditions, dates de connexion', 'Inscription et Paramètres'],
               ['Livreur', 'Nom, e-mail, téléphone, mot de passe (haché), photo de profil, dernière position GPS transmise pendant le service (avec précision, cap et vitesse), historique des statuts de livraison, date d’acceptation des conditions, dates de connexion', 'Inscription et application livreur'],
@@ -79,7 +79,8 @@ const privacyFr = {
         {
           ul: [
             'Le vendeur reçoit les informations de la commande qui le concernent.',
-            'Le livreur assigné reçoit le nom, le téléphone et le point de livraison, uniquement pour la course concernée.',
+            'Le livreur assigné reçoit le nom, le téléphone, le point de livraison, le repère visuel et sa photo éventuelle, uniquement pour la course concernée ; il ne reçoit jamais le code secret de remise, que seul l’acheteur connaît.',
+            'Si l’envoi par SMS est activé, votre numéro et votre code de remise sont transmis à notre passerelle SMS pour vous l’envoyer.',
             'Les opérateurs de paiement (Orange Money, MTN Mobile Money, et Flutterwave pour la carte) reçoivent les données nécessaires à la transaction.',
             'Les cartes affichées utilisent les tuiles OpenStreetMap : votre adresse IP est transmise à leurs serveurs lors de l’affichage.',
             'Les réseaux sociaux connectés par un vendeur (WhatsApp, Telegram, Facebook, Instagram, LinkedIn) reçoivent uniquement les fiches produits qu’il choisit de publier.',
@@ -99,6 +100,7 @@ const privacyFr = {
             'Sessions limitées à 24 heures et révocables à tout moment (« Déconnecter toutes les autres sessions », changement de mot de passe).',
             'Accès aux données cloisonné par rôle (administrateur, vendeur, livreur) et limitation du nombre de requêtes sur les points sensibles.',
             'L’adresse de retrait des vendeurs et les coordonnées des clients ne sont jamais publiées sur la marketplace.',
+            'Les photos de repère sont stockées hors de tout dossier public, servies uniquement à la boutique, au livreur assigné et à l’administrateur, et débarrassées de leurs métadonnées de localisation (EXIF) à l’envoi.',
           ],
         },
       ],
@@ -115,6 +117,7 @@ const privacyFr = {
               ['Position GPS du livreur', 'Seule la dernière position est conservée, remplacée à chaque mise à jour et effacée à la suppression du compte'],
               ['Jetons de réseaux sociaux du vendeur', 'Jusqu’à leur retrait par le vendeur ou la suppression du compte'],
               ['Commandes, montants et historique de livraison', 'Durée requise par les obligations comptables (jusqu’à 10 ans, Acte uniforme OHADA relatif au droit comptable)'],
+              ['Repère visuel, point GPS et photo du repère', 'Conservés avec la commande ; une photo envoyée mais non utilisée pour une commande est supprimée sous 24 heures'],
               ['Données enregistrées dans votre navigateur', 'Jusqu’à ce que vous les effaciez (bouton « Effacer mes données locales ») ou retiriez votre consentement'],
             ],
           },
@@ -179,7 +182,7 @@ const privacyEn = {
           table: {
             head: ['Person', 'Data', 'Source'],
             rows: [
-              ['Buyer (no account)', 'Name, phone number, e-mail (optional), delivery area and address, GPS coordinates or landmark of the delivery point, order content and amount, payment status and reference', 'Checkout form'],
+              ['Buyer (no account)', 'Name, phone number, e-mail (optional), delivery area, exact GPS point if provided, visual landmark (e.g. “black gate after the bakery”) and optional landmark photo, order content and amount, payment status and reference, secret delivery code', 'Checkout form'],
               ['Buyer leaving a review', 'First name and last-name initial (published), rating and comment; the tracking code is only used to verify the purchase', 'Review form'],
               ['Seller', 'Name, e-mail, phone, password (hashed), profile photo, shop details, pickup or warehouse address, connected social accounts, terms acceptance date, sign-in dates', 'Sign-up and Settings'],
               ['Driver', 'Name, e-mail, phone, password (hashed), profile photo, last GPS position sent while on duty (with accuracy, heading and speed), delivery status history, terms acceptance date, sign-in dates', 'Sign-up and driver app'],
@@ -226,7 +229,8 @@ const privacyEn = {
         {
           ul: [
             'The seller receives the order details that concern them.',
-            'The assigned driver receives the name, phone number and delivery point, only for that delivery.',
+            'The assigned driver receives the name, phone number, delivery point, visual landmark and its optional photo, only for that delivery; they never receive the secret delivery code, which only the buyer knows.',
+            'If SMS delivery is enabled, your phone number and delivery code are sent to our SMS gateway to deliver it to you.',
             'Payment operators (Orange Money, MTN Mobile Money, and Flutterwave for cards) receive the data required for the transaction.',
             'Maps use OpenStreetMap tiles: your IP address is sent to their servers when maps are displayed.',
             'Social networks connected by a seller (WhatsApp, Telegram, Facebook, Instagram, LinkedIn) only receive the product listings the seller chooses to publish.',
@@ -246,6 +250,7 @@ const privacyEn = {
             'Sessions last 24 hours and can be revoked at any time (“Sign out all other sessions”, password change).',
             'Data access is separated by role (administrator, seller, driver) and sensitive endpoints are rate-limited.',
             'Sellers’ pickup addresses and customers’ contact details are never published on the marketplace.',
+            'Landmark photos are stored outside any public folder, served only to the shop, the assigned driver and the administrator, and stripped of their location metadata (EXIF) on upload.',
           ],
         },
       ],
@@ -262,6 +267,7 @@ const privacyEn = {
               ['Driver GPS position', 'Only the latest position is kept, replaced at each update and erased when the account is deleted'],
               ['Seller social network tokens', 'Until the seller removes them or deletes the account'],
               ['Orders, amounts and delivery history', 'As long as accounting obligations require (up to 10 years, OHADA Uniform Act on accounting)'],
+              ['Visual landmark, GPS point and landmark photo', 'Kept with the order; a photo uploaded but not used for an order is deleted within 24 hours'],
               ['Data saved in your browser', 'Until you erase it (“Clear my local data”) or withdraw your consent'],
             ],
           },
@@ -376,7 +382,16 @@ const termsFr = {
             'Les prix affichés dans une autre devise que le franc CFA sont indicatifs : le paiement est toujours réalisé en francs CFA.',
           ],
         },
-        { p: 'À ce jour, Last-Mile ne propose pas de paiement par séquestre (escrow) : les fonds ne sont pas bloqués sur un compte tiers jusqu’à la livraison. Toute évolution de ce mode de paiement sera annoncée par une mise à jour des présentes conditions.' },
+        { p: 'Protection Acheteur (paiement séquestre) : le montant payé est bloqué par Last-Mile et n’est versé au vendeur qu’après la remise du colis, prouvée par le code secret à 6 chiffres que l’acheteur reçoit après paiement et qu’il communique au livreur uniquement au moment de la remise en main propre.' },
+        {
+          ul: [
+            'Code secret : affiché dans le récapitulatif de commande et sur le lien de suivi privé de l’acheteur ; il n’est jamais communiqué au vendeur ni au livreur.',
+            'Le livreur dispose de 3 essais ; au-delà, la validation est bloquée et ne peut être débloquée que par l’administrateur.',
+            'Code valide : la commande est livrée et les fonds deviennent disponibles pour le vendeur.',
+            'Livraison en échec ou commande annulée : les fonds bloqués ne sont pas versés au vendeur et sont restitués à l’acheteur.',
+            'Le versement des fonds disponibles sur le compte Mobile Money du vendeur est effectué séparément par Last-Mile.',
+          ],
+        },
       ],
     },
     {
@@ -507,7 +522,16 @@ const termsEn = {
             'Prices shown in a currency other than the CFA franc are indicative: payment is always made in CFA francs.',
           ],
         },
-        { p: 'At this time, Last-Mile does not offer escrow payment: funds are not held by a third party until delivery. Any change to this payment method will be announced by an update of these terms.' },
+        { p: 'Buyer Protection (escrow payment): the amount paid is held by Last-Mile and only paid to the seller after the parcel is handed over, proven by the 6-digit secret code the buyer receives after payment and gives to the driver only at the in-person handover.' },
+        {
+          ul: [
+            'Secret code: shown in the order summary and on the buyer’s private tracking link; it is never given to the seller or the driver.',
+            'The driver has 3 attempts; beyond that, validation is locked and can only be unlocked by the administrator.',
+            'Valid code: the order is delivered and the funds become available to the seller.',
+            'Failed delivery or cancelled order: the held funds are not paid to the seller and are returned to the buyer.',
+            'Available funds are paid out to the seller’s Mobile Money account separately by Last-Mile.',
+          ],
+        },
       ],
     },
     {

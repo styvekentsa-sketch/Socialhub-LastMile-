@@ -98,7 +98,7 @@ export default function SearchAutocomplete({ categories = [], defaultQuery = '',
           id={`${listId}-category`}
           value={category}
           onChange={(event) => setCategory(event.target.value)}
-          className={`mk-input mk-select hidden w-auto max-w-40 shrink-0 rounded-r-none border-r-0 bg-[var(--mk-surface)] pr-8 text-xs text-zinc-300 sm:block ${isLarge ? 'h-12' : 'h-10'}`}
+          className={`mk-input mk-select hidden w-auto max-w-40 shrink-0 rounded-r-none border-r-0 bg-[var(--mk-surface)] pr-8 text-xs text-zinc-300 lg:block ${isLarge ? 'h-12' : 'h-10'}`}
         >
           <option value="">{t('header.searchAll')}</option>
           {categories.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
@@ -120,13 +120,13 @@ export default function SearchAutocomplete({ categories = [], defaultQuery = '',
             maxLength={100}
             placeholder={t('search.placeholder')}
             autoComplete="off"
-            className={`mk-input rounded-none pl-9 sm:rounded-l-none ${isLarge ? 'h-12 pl-10 text-base' : 'h-10'} rounded-l-lg sm:rounded-l-none`}
+            className={`mk-input min-w-0 rounded-r-none pl-9 lg:rounded-l-none ${isLarge ? 'h-12 pl-10 text-base' : 'h-10'}`}
           />
         </div>
         <button type="submit" className={`shrink-0 rounded-r-lg bg-amber-500 px-4 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-400 ${isLarge ? 'h-12 px-6' : 'h-10'}`}>
-          <span className="hidden sm:inline">{t('search.submit')}</span>
-          <Search aria-hidden="true" size={16} className="sm:hidden" />
-          <span className="sr-only sm:hidden">{t('search.submit')}</span>
+          <span className="hidden whitespace-nowrap lg:inline">{t('search.submit')}</span>
+          <Search aria-hidden="true" size={16} className="lg:hidden" />
+          <span className="sr-only lg:hidden">{t('search.submit')}</span>
         </button>
       </form>
 

@@ -38,8 +38,9 @@ export const fetchShops = async (params = {}, { signal } = {}) => {
  * Suivi public par code (LM-XXXX-XXXX). Reponse anonymisee :
  * { tracking_code, status, is_final, progress: { steps, current_step_index }, shop, created_at, updated_at, history }
  */
-export const fetchTracking = async (code, { signal } = {}) => {
-  const { data } = await api.get(`/api/public/tracking/${encodeURIComponent(code)}`, { signal })
+/** access : jeton du lien de suivi prive de l'acheteur (affiche le code de remise). */
+export const fetchTracking = async (code, { signal, access } = {}) => {
+  const { data } = await api.get(`/api/public/tracking/${encodeURIComponent(code)}`, { params: access ? { access } : undefined, signal })
   return data
 }
 

@@ -1,5 +1,6 @@
 // FILE: src/controllers/trackingController.js
 import { OrderModel } from '../models/orderModel.js';
+import { EscrowModel } from '../models/escrowModel.js';
 import { TrackingModel } from '../models/trackingModel.js';
 import { getIO } from '../config/socket.js';
 import { emitOrderEvent, ORDER_EVENTS } from '../events/orderEvents.js';
@@ -153,7 +154,20 @@ export const updateOrderStatus = async (req, res, next) => {
       throw createHttpError('Transition de statut non autorisee.', 409);
     }
 
+    // Preuve de livraison : une commande dotee d'un code de remise ne peut etre livree que par ce code
+    if (status === 'delivered' && order.delivery_pin_code) {
+      throw Object.assign(
+        createHttpError('Cette livraison se valide avec le code de remise du client (POST /api/deliveries/:id/confirm-pin).', 409),
+        { code: 'PIN_REQUIRED' }
+      );
+    }
+
     await TrackingModel.updateOrderStatus(orderId, status, req.user.id);
+
+    // Echec de livraison ou annulation : les fonds bloques sortent du sequestre (remboursement de l'acheteur)
+    if (status === 'failed' || status === 'cancelled') {
+      await EscrowModel.refundOrder(orderId, { actorId: req.user.id, reason: status === 'failed' ? 'Livraison en echec' : 'Commande annulee' });
+    }
 
     const notificationMessage = `Le statut de la commande ${orderId} a ete mis a jour : ${status}.`;
 

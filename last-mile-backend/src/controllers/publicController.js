@@ -211,7 +211,10 @@ export const checkout = async (req, res, next) => {
         total: result.total,
         // Code de suivi public et code de remise : communiques uniquement une fois la commande payee
         tracking_code: providerResult.confirmed ? result.trackingCode : null,
-        delivery_pin_code: providerResult.confirmed ? result.deliveryPinCode : null
+        delivery_pin_code: providerResult.confirmed ? result.deliveryPinCode : null,
+        // Lien de suivi prive (affiche le code PIN) : reserve a l'acheteur
+        buyer_access_token: providerResult.confirmed ? result.buyerAccessToken : null,
+        escrow_status: providerResult.confirmed ? 'held_in_escrow' : 'unpaid'
       },
       shop: {
         id: result.shop.id,
@@ -262,7 +265,9 @@ export const getPublicPayment = async (req, res, next) => {
         total: Number(payment.checkout_total),
         // Code de suivi public et code de remise : communiques uniquement une fois la commande payee
         tracking_code: payment.payment_status === 'paid' ? payment.tracking_code : null,
-        delivery_pin_code: payment.payment_status === 'paid' ? payment.delivery_pin_code : null
+        delivery_pin_code: payment.payment_status === 'paid' ? payment.delivery_pin_code : null,
+        buyer_access_token: payment.payment_status === 'paid' ? payment.buyer_access_token : null,
+        escrow_status: payment.escrow_status
       },
       customer: {
         district: payment.delivery_address,

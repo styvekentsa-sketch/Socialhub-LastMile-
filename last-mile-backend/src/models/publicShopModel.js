@@ -1,5 +1,7 @@
 import pool from '../config/db.js';
+import { randomBytes } from 'node:crypto';
 import { generateDeliveryPin } from '../utils/deliveryLandmark.js';
+import { EscrowModel } from './escrowModel.js';
 import { insertWithTrackingCode } from '../utils/trackingCode.js';
 
 const createDomainError = (message, statusCode) => {
@@ -105,6 +107,8 @@ export const PublicShopModel = {
       const total = totalCents / 100;
       // Code secret de remise, unique parmi les commandes en cours
       const deliveryPinCode = await generateDeliveryPin(connection);
+      // Jeton du lien de suivi prive de l'acheteur (seul moyen d'afficher le code PIN sur la page de suivi)
+      const buyerAccessToken = randomBytes(16).toString('hex');
       const { result: [orderResult], trackingCode } = await insertWithTrackingCode((code) => connection.query(
         `INSERT INTO orders (
           tracking_code,
@@ -120,6 +124,7 @@ export const PublicShopModel = {
           landmark_description,
           landmark_photo_url,
           delivery_pin_code,
+          buyer_access_token,
           description,
           status,
           payment_status,
@@ -127,7 +132,7 @@ export const PublicShopModel = {
           payment_reference,
           payment_provider,
           checkout_total
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, 'flutterwave', ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, 'flutterwave', ?)`,
         [
           code,
           shop.id,
@@ -142,6 +147,7 @@ export const PublicShopModel = {
           delivery.landmark,
           delivery.photoKey ?? null,
           deliveryPinCode,
+          buyerAccessToken,
           description,
           paymentStatus,
           paymentMethod,
@@ -178,6 +184,7 @@ export const PublicShopModel = {
         orderId: orderResult.insertId,
         trackingCode,
         deliveryPinCode,
+        buyerAccessToken,
         paymentMethod,
         paymentReference,
         paymentStatus,
@@ -208,6 +215,8 @@ export const PublicShopModel = {
         o.id AS order_id,
         o.tracking_code,
         o.delivery_pin_code,
+        o.buyer_access_token,
+        o.escrow_status,
         o.landmark_description,
         o.merchant_id,
         o.client_name,
@@ -264,7 +273,7 @@ export const PublicShopModel = {
       }
 
       const [orders] = await connection.query(
-        `SELECT id, merchant_id, payment_method, checkout_total, tracking_code, delivery_pin_code
+        `SELECT id, merchant_id, payment_method, checkout_total, tracking_code, delivery_pin_code, buyer_access_token
         FROM orders
         WHERE payment_reference = ?
         LIMIT 1`,
@@ -272,11 +281,17 @@ export const PublicShopModel = {
       );
       const order = orders[0];
 
+      // Sequestre : le montant paye est bloque jusqu'a la remise validee par le code PIN
+      if (order) {
+        await EscrowModel.holdInTransaction(connection, order.id);
+      }
+
       await connection.commit();
 
       return order ? {
         trackingCode: order.tracking_code,
         deliveryPinCode: order.delivery_pin_code,
+        buyerAccessToken: order.buyer_access_token,
         merchantId: order.merchant_id,
         orderId: order.id,
         paymentMethod: order.payment_method,

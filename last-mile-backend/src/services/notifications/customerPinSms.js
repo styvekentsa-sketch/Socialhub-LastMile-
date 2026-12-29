@@ -6,7 +6,7 @@
 // Declenchement : paiement confirme (checkout boutique) ou commande saisie par un marchand.
 // Les journaux ne contiennent jamais le code ni le numero complet du client.
 import pool from '../../config/db.js';
-import { ORDER_EVENTS, orderEvents } from '../../events/orderEvents.js';
+import { ORDER_EVENTS } from '../../events/orderEvents.js';
 
 const LOG_PREFIX = '[CustomerPinSms]';
 const TIMEOUT_MS = 5000;
@@ -68,13 +68,40 @@ export const sendOrderPinSms = async (orderId) => {
   }
 };
 
-let isRegistered = false;
+const PIN_EVENTS = new Set([ORDER_EVENTS.ORDER_CREATED, ORDER_EVENTS.PAYMENT_CONFIRMED]);
 
-/** Abonnement au bus : commande marchand creee, ou paiement confirme (checkout boutique). */
-export const registerCustomerPinSms = () => {
-  if (isRegistered) return;
-  orderEvents.on(ORDER_EVENTS.ORDER_CREATED, ({ orderId }) => { void sendOrderPinSms(orderId); });
-  orderEvents.on(ORDER_EVENTS.PAYMENT_CONFIRMED, ({ orderId }) => { void sendOrderPinSms(orderId); });
-  isRegistered = true;
-  console.log(`${LOG_PREFIX} ${readConfig().enabled ? 'actif' : 'desactive (CUSTOMER_SMS_ENABLED)'}`);
+export const buildReleaseMessage = ({ trackingCode }) => (
+  `Last-Mile : votre colis ${trackingCode} a ete remis. Votre paiement, bloque en sequestre, est maintenant verse au vendeur. Merci !`
+);
+
+/** Remise validee : confirmation au client (meme passerelle, meme interrupteur). */
+export const sendReleaseSms = async (orderId) => {
+  const config = readConfig();
+  if (!config.enabled || !config.apiUrl || !config.apiKey) return { sent: false, reason: 'disabled' };
+  try {
+    const [rows] = await pool.query('SELECT tracking_code, client_phone FROM orders WHERE id = ?', [orderId]);
+    const phone = toInternationalPhone(rows[0]?.client_phone);
+    if (!rows[0]?.tracking_code || !phone) return { sent: false, reason: 'invalid_order' };
+    const response = await fetch(config.apiUrl, {
+      method: 'POST',
+      headers: { Accept: 'application/json', Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: config.sender, to: [phone], message: buildReleaseMessage({ trackingCode: rows[0].tracking_code }) }),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+    return response.ok ? { sent: true } : { sent: false, reason: `http_${response.status}` };
+  } catch (error) {
+    console.warn(`${LOG_PREFIX} Echec de la confirmation de remise pour la commande #${orderId} : ${error.message}`);
+    return { sent: false, reason: 'error' };
+  }
 };
+
+/**
+ * Appele par l'unique abonne du bus (notifications/index.js) pour chaque evenement :
+ * commande saisie par un marchand (order.created) ou paiement confirme (payment.confirmed).
+ */
+export const handleCustomerPinEvent = (eventName, payload) => {
+  if (PIN_EVENTS.has(eventName) && payload?.orderId) void sendOrderPinSms(payload.orderId);
+  if (eventName === ORDER_EVENTS.ESCROW_RELEASED && payload?.orderId) void sendReleaseSms(payload.orderId);
+};
+
+export const describeCustomerPinSms = () => `${LOG_PREFIX} ${readConfig().enabled ? 'actif' : 'desactive (CUSTOMER_SMS_ENABLED)'}`;

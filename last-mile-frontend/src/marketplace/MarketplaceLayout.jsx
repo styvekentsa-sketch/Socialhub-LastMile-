@@ -1,4 +1,4 @@
-import { CircleCheck, Heart, Menu, Moon, PackageSearch, Route as RouteIcon, Settings2, ShoppingCart, Store, Sun, X } from 'lucide-react'
+import { CircleCheck, Heart, Menu, Moon, PackageSearch, Route as RouteIcon, Settings2, ShoppingCart, Store, Sun, UserRound, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom'
 import { ROLE_DASHBOARDS, useAuth } from '../context/auth.js'
@@ -72,7 +72,7 @@ function LanguageToggle() {
 
 // « Se connecter » pour un visiteur, « Mon espace » (tableau de bord du role) pour un utilisateur connecte.
 // className doit fournir l'affichage (ex. 'hidden sm:inline-flex') : aucune classe display n'est imposee ici.
-function AccountButton({ className = 'inline-flex' }) {
+function AccountButton({ className = 'inline-flex', compact = false }) {
   const { t } = useMarketplaceText()
   const { isAuthenticated, isLoading, user } = useAuth()
 
@@ -85,11 +85,14 @@ function AccountButton({ className = 'inline-flex' }) {
   return (
     <Link
       to={isConnected ? ROLE_DASHBOARDS[user.role] : '/login'}
-      className={`h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-4 text-sm font-semibold transition-colors ${isConnected
+      aria-label={t(isConnected ? 'nav.mySpace' : 'nav.signIn')}
+      title={t(isConnected ? 'nav.mySpace' : 'nav.signIn')}
+      className={`h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-colors ${compact ? 'px-2.5 xl:px-4' : 'px-4'} ${isConnected
         ? 'border border-zinc-700 text-white hover:border-zinc-500'
         : 'bg-[var(--mk-contrast)] text-[var(--mk-on-contrast)] hover:bg-[var(--mk-contrast-hover)]'} ${className}`}
     >
-      {t(isConnected ? 'nav.mySpace' : 'nav.signIn')}
+      {compact && <UserRound aria-hidden="true" size={16} className="xl:hidden" />}
+      <span className={compact ? 'hidden xl:inline' : ''}>{t(isConnected ? 'nav.mySpace' : 'nav.signIn')}</span>
     </Link>
   )
 }
@@ -272,18 +275,18 @@ function Header({ categories, theme, onToggleTheme, onOpenPreferences }) {
     <header className="sticky top-0 z-40 border-b border-zinc-800 bg-[var(--mk-bg)]">
       <div className="mk-container flex h-16 items-center gap-4 lg:gap-6">
         <Logo />
-        <div className="hidden min-w-0 flex-1 md:block">
+        <div className="hidden min-w-[220px] flex-1 md:block">
           <SearchAutocomplete key={searchKey} categories={categories} defaultQuery={currentQuery} defaultCategory={currentCategory} />
         </div>
-        <div className="ml-auto flex items-center gap-2 md:ml-0 lg:gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0 lg:gap-2">
           <Link to="/suivi" className={quickLinkClass} title={t('header.trackParcel')}><PackageSearch aria-hidden="true" size={16} /><span className="sr-only 2xl:not-sr-only">{t('header.trackParcel')}</span></Link>
           <Link to={sellerSpace} className={quickLinkClass} title={t('header.sellerSpace')}><Store aria-hidden="true" size={16} /><span className="sr-only 2xl:not-sr-only">{t('header.sellerSpace')}</span></Link>
-          <LanguageToggle />
+          {/* Utilitaires secondaires : en ligne sur grand ecran, sinon dans le tiroir Preferences */}
+          <div className="hidden 2xl:block"><LanguageToggle /></div>
           <CurrencySelect className="hidden 2xl:block" />
-          {/* Mobile : le theme se regle dans le tiroir Preferences (place limitee dans l'en-tete) */}
-          <ThemeToggle theme={theme} onToggle={onToggleTheme} className="hidden sm:grid" />
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} className="hidden xl:grid" />
           <PreferencesButton onOpen={onOpenPreferences} />
-          <AccountButton className="hidden sm:inline-flex" />
+          <AccountButton compact className="hidden sm:inline-flex" />
           <WishlistLink />
           <CartButton />
           <button

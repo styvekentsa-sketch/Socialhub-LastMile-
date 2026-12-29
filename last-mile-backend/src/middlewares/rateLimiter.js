@@ -81,3 +81,11 @@ export const passwordChangeRateLimiter = createRateLimiter({
 
 // Photos de repere de livraison (route publique) : 10 envois par quart d'heure et par adresse IP
 export const landmarkPhotoRateLimiter = createRateLimiter({ name: 'photos de repere', windowMs: 15 * 60 * 1000, max: 10 });
+
+// Validation des remises par code PIN : 30 essais par quart d'heure et par livreur (en plus des 3 essais par commande)
+export const pinConfirmationRateLimiter = createRateLimiter({
+  name: 'validation des remises',
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyGenerator: (req) => `driver:${req.user?.id ?? req.ip}`
+});

@@ -248,6 +248,7 @@ export const MarketplaceModel = {
   async findTrackingByCode(trackingCode) {
     const [rows] = await pool.query(
       `SELECT o.id, o.tracking_code, o.status, o.payment_method, o.payment_status, o.created_at, o.updated_at,
+        o.escrow_status, o.delivery_pin_code, o.buyer_access_token,
         COALESCE(NULLIF(u.shop_name, ''), u.name) AS shop_name, u.shop_slug
       FROM orders o
       JOIN users u ON u.id = o.merchant_id

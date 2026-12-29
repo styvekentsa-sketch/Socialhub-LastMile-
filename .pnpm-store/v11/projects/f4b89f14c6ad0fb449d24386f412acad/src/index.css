@@ -27,17 +27,30 @@
   letter-spacing: 0;
 }
 
+/* Espace prive, mode sombre (tableau de bord operations) */
 .dark {
-  --app-bg: #09090b;
-  --app-text: #f4f4f5;
-  --field-bg: #09090b;
-  --field-border: #3f3f46;
-  --field-text: #e4e4e7;
-  --field-placeholder: #52525b;
-  --icon-muted: #52525b;
-  --map-line: rgba(63, 63, 70, 0.32);
-  --scrollbar-track: #18181b;
-  --scrollbar-thumb: #3f3f46;
+  --app-bg: #090d16;
+  --app-text: #f9fafb;
+  --field-bg: #090d16;
+  --field-border: #374151;
+  --field-text: #f3f4f6;
+  --field-placeholder: #6b7280;
+  --icon-muted: #6b7280;
+  --map-line: rgba(55, 65, 81, 0.32);
+  --scrollbar-track: #111827;
+  --scrollbar-thumb: #374151;
+  --color-zinc-50: #f9fafb;
+  --color-zinc-100: #f3f4f6;
+  --color-zinc-200: #e5e7eb;
+  --color-zinc-300: #d1d5db;
+  --color-zinc-400: #9ca3af;
+  --color-zinc-500: #6b7280;
+  --color-zinc-600: #4b5563;
+  --color-zinc-700: #374151;
+  --color-zinc-800: #1f2937;
+  --color-zinc-900: #111827;
+  --color-zinc-950: #090d16;
+  --color-emerald-400: #10b981;
 }
 
 * {
@@ -203,7 +216,7 @@ input:focus-visible {
 }
 
 .last-mile-map .leaflet-container {
-  background: #09090b;
+  background: #090d16;
   font-family: var(--font-sans);
 }
 

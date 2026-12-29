@@ -39,7 +39,7 @@ export const initializeSocket = (httpServer) => {
 
       if (typeof paymentReference === 'string' && PAYMENT_REFERENCE_PATTERN.test(paymentReference)) {
         const [payments] = await pool.query(
-          `SELECT id, merchant_id, payment_status, payment_method, checkout_total
+          `SELECT id, merchant_id, payment_status, payment_method, checkout_total, tracking_code, delivery_pin_code, buyer_access_token
           FROM orders
           WHERE payment_reference = ?
           LIMIT 1`,
@@ -56,7 +56,11 @@ export const initializeSocket = (httpServer) => {
           paymentMethod: payments[0].payment_method,
           paymentReference,
           paymentStatus: payments[0].payment_status,
-          total: Number(payments[0].checkout_total)
+          total: Number(payments[0].checkout_total),
+          // Reserves au client (reference secrete) : transmis uniquement une fois paye
+          trackingCode: payments[0].tracking_code,
+          deliveryPinCode: payments[0].delivery_pin_code,
+          buyerAccessToken: payments[0].buyer_access_token
         };
         return next();
       }
@@ -95,7 +99,10 @@ export const initializeSocket = (httpServer) => {
           payment_status: 'paid',
           payment_method: socket.payment.paymentMethod,
           payment_reference: socket.payment.paymentReference,
-          total: socket.payment.total
+          total: socket.payment.total,
+          tracking_code: socket.payment.trackingCode || null,
+          delivery_pin_code: socket.payment.deliveryPinCode || null,
+          buyer_access_token: socket.payment.buyerAccessToken || null
         });
       } else if (socket.payment.paymentStatus === 'failed') {
         socket.emit('payment_failed', {

@@ -1,6 +1,6 @@
-import { Check, CircleAlert, CircleX, PackageSearch, RefreshCw, ShieldCheck } from 'lucide-react'
+import { Check, CircleAlert, CircleX, KeyRound, PackageSearch, RefreshCw, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import EmptyState from '../components/EmptyState.jsx'
 import { useMarketplaceText } from '../i18n.js'
 import { fetchTracking, getErrorKey, isRequestCancelled } from '../services/marketplaceApi.js'
@@ -119,6 +119,27 @@ function TrackingResult({ tracking, onRefresh, isRefreshing }) {
         )}
         <ProgressSteps progress={tracking.progress} />
 
+        {/* Code secret de reception : uniquement via le lien de suivi prive de l'acheteur */}
+        {tracking.delivery_pin_code && (
+          <section aria-labelledby="mk-pin-title" className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-5">
+            <h3 id="mk-pin-title" className="flex items-center gap-2 text-xs font-semibold uppercase text-amber-500"><KeyRound aria-hidden="true" size={14} />{t('tracking.pinTitle')}</h3>
+            <p className="mt-2 font-mono text-4xl font-semibold tracking-[0.35em] text-white" aria-label={t('tracking.pinAria', { pin: tracking.delivery_pin_code.split('').join(' ') })}>{tracking.delivery_pin_code}</p>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-300">{t('tracking.pinHelp')}</p>
+          </section>
+        )}
+
+        {/* Protection acheteur : etat du paiement sequestre */}
+        {tracking.buyer_protection?.escrow_status && tracking.buyer_protection.escrow_status !== 'unpaid' && (
+          <p className="flex items-start gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-sm text-zinc-300">
+            <ShieldCheck aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-emerald-400" />
+            <span>
+              <span className="block font-semibold text-white">{t('protection.title')}</span>
+              {t(`tracking.escrow_${tracking.buyer_protection.escrow_status}`)}
+              {!tracking.buyer_access && tracking.buyer_protection.escrow_status === 'held_in_escrow' && <span className="mt-1 block text-xs text-zinc-500">{t('tracking.privateLinkHint')}</span>}
+            </span>
+          </p>
+        )}
+
         <section aria-labelledby="mk-history-title">
           <h3 id="mk-history-title" className="mb-4 text-sm font-semibold text-white">{t('tracking.history')}</h3>
           <ol className="relative flex flex-col gap-4 border-l border-zinc-800 pl-6">
@@ -149,6 +170,9 @@ function TrackingResult({ tracking, onRefresh, isRefreshing }) {
 export default function TrackingPage() {
   const { t } = useMarketplaceText()
   const { code: rawCode } = useParams()
+  // Lien de suivi prive : /suivi/LM-XXXX-XXXX?acces=<jeton de l'acheteur>
+  const [searchParams] = useSearchParams()
+  const access = /^[0-9a-f]{32}$/.test(searchParams.get('acces') || '') ? searchParams.get('acces') : ''
   const code = rawCode ? normalizeCode(rawCode) : ''
   const isValidCode = TRACKING_CODE_PATTERN.test(code)
   const [attempt, setAttempt] = useState(0)
@@ -163,13 +187,13 @@ export default function TrackingPage() {
   useEffect(() => {
     if (!isValidCode) return undefined
     const controller = new AbortController()
-    fetchTracking(code, { signal: controller.signal })
+    fetchTracking(code, { signal: controller.signal, access })
       .then((data) => setResponse({ key: requestKey, code, status: 'ready', data, errorKey: null }))
       .catch((error) => {
         if (!isRequestCancelled(error)) setResponse((current) => ({ key: requestKey, code, status: 'error', data: current.code === code ? current.data : null, errorKey: getErrorKey(error) }))
       })
     return () => controller.abort()
-  }, [code, isValidCode, requestKey])
+  }, [code, isValidCode, requestKey, access])
 
   // Suivi « en direct » : actualisation toutes les 30 s tant que la livraison n'est pas terminee
   // et que l'onglet est visible (largement sous la limite de 20 requetes/min du serveur)

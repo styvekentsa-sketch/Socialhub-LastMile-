@@ -1,8 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  Eye,
+  ImageOff,
   LoaderCircle,
   MapPinned,
   MapPin,
+  Navigation,
   Phone,
   X,
 } from 'lucide-react'
@@ -12,6 +15,7 @@ import { useLanguage } from '../context/languageContext.js'
 import useDriverOrders from '../hooks/useDriverOrders.js'
 import driverService from '../services/driverService.js'
 import orderService from '../services/orderService.js'
+import api from '../services/api.js'
 
 const MAX_GPS_ACCURACY_METERS = Number(import.meta.env.VITE_GPS_MAX_ACCURACY_METERS) || 100
 
@@ -41,7 +45,65 @@ const formatHistoryDate = (value, language) => {
   }).format(new Date(value))
 }
 
+// Destination de l'itineraire : point exact choisi par le client, sinon centre du quartier
+const getDeliveryDestination = (order) => {
+  const exactLat = Number(order.delivery_lat)
+  const exactLng = Number(order.delivery_lng)
+  if (order.delivery_lat !== null && order.delivery_lat !== undefined && Number.isFinite(exactLat) && Number.isFinite(exactLng)) {
+    return { latitude: exactLat, longitude: exactLng, isExact: true }
+  }
+  const lat = Number(order.latitude)
+  const lng = Number(order.longitude)
+  return order.latitude !== null && order.latitude !== undefined && Number.isFinite(lat) && Number.isFinite(lng)
+    ? { latitude: lat, longitude: lng, isExact: false }
+    : null
+}
+
+// Itineraire GPS (Google Maps : ouvre l'application de navigation sur mobile)
+const buildRouteUrl = ({ latitude, longitude }) => `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving`
+
+// Photo du repere : route authentifiee (marchand, livreur assigne, administrateur), chargee en memoire
+function LandmarkPhoto({ url, t }) {
+  const [state, setState] = useState({ url: null, objectUrl: null, error: false })
+
+  useEffect(() => {
+    let objectUrl = null
+    let isActive = true
+    api.get(url, { responseType: 'blob' })
+      .then((response) => {
+        const created = URL.createObjectURL(response.data)
+        // Reponse arrivee apres le demontage : l'apercu est libere aussitot
+        if (!isActive) {
+          URL.revokeObjectURL(created)
+          return
+        }
+        objectUrl = created
+        setState({ url, objectUrl: created, error: false })
+      })
+      .catch(() => { if (isActive) setState({ url, objectUrl: null, error: true }) })
+    return () => {
+      isActive = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [url])
+
+  if (state.url !== url) {
+    return <div className="grid h-40 place-items-center rounded-md bg-zinc-100 dark:bg-zinc-800"><LoaderCircle aria-hidden="true" size={18} className="animate-spin text-amber-500" /></div>
+  }
+  if (state.error) {
+    return <p className="flex items-center gap-2 text-xs text-zinc-500"><ImageOff aria-hidden="true" size={15} />{t('deliveries.landmarkPhotoError')}</p>
+  }
+  return (
+    <a href={state.objectUrl} target="_blank" rel="noreferrer" className="group relative block overflow-hidden rounded-md border border-zinc-200 dark:border-zinc-800">
+      <img src={state.objectUrl} alt={t('deliveries.landmarkPhotoAlt')} className="max-h-72 w-full object-cover" />
+      <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded bg-zinc-950/75 px-2 py-1 text-[11px] text-white opacity-90 group-hover:opacity-100"><Eye aria-hidden="true" size={12} />{t('deliveries.landmarkPhotoOpen')}</span>
+    </a>
+  )
+}
+
 function DeliveryDetailsSheet({ error, history, isLoading, language, onClose, order, t }) {
+  const destination = getDeliveryDestination(order)
+
   return (
     <>
       <motion.button
@@ -75,6 +137,29 @@ function DeliveryDetailsSheet({ error, history, isLoading, language, onClose, or
           </button>
         </div>
 
+        <section aria-labelledby="mission-landmark" className="mt-5 space-y-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4">
+          <h3 id="mission-landmark" className="flex items-center gap-2 text-xs font-semibold uppercase text-amber-700 dark:text-amber-400"><MapPinned aria-hidden="true" size={15} />{t('deliveries.landmarkTitle')}</h3>
+          <p className="text-base font-medium leading-relaxed text-zinc-900 dark:text-zinc-100">{order.landmark_description || t('deliveries.noLandmark')}</p>
+          {order.landmark_photo && <LandmarkPhoto url={order.landmark_photo} t={t} />}
+          {destination ? (
+            <a
+              href={buildRouteUrl(destination)}
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-amber-500 px-4 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-400"
+            >
+              <Navigation aria-hidden="true" size={17} />
+              {t('deliveries.openRoute')}
+            </a>
+          ) : (
+            <p className="text-xs text-zinc-500">{t('deliveries.noCoordinates')}</p>
+          )}
+          {destination && (
+            <p className="text-[11px] text-zinc-500">{t(destination.isExact ? 'deliveries.exactPoint' : 'deliveries.districtPoint')}</p>
+          )}
+          {order.has_delivery_pin && <p className="text-[11px] text-zinc-600 dark:text-zinc-400">{t('deliveries.pinNotice')}</p>}
+        </section>
+
         <div className="grid gap-3 py-5 sm:grid-cols-2">
           <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
             <p className="text-xs text-zinc-500">{t('deliveries.clientPhone')}</p>
@@ -85,7 +170,7 @@ function DeliveryDetailsSheet({ error, history, isLoading, language, onClose, or
           </div>
           <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
             <p className="text-xs text-zinc-500">{t('deliveries.coordinates')}</p>
-            <p className="mt-2 font-mono text-xs text-zinc-800 dark:text-zinc-200">{order.latitude ?? '—'}, {order.longitude ?? '—'}</p>
+            <p className="mt-2 font-mono text-xs text-zinc-800 dark:text-zinc-200">{destination ? `${destination.latitude}, ${destination.longitude}` : '—'}</p>
           </div>
           <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800 sm:col-span-2">
             <p className="flex items-center gap-2 text-xs text-zinc-500"><MapPinned aria-hidden="true" size={15} />{t('deliveries.exactAddress')}</p>
@@ -196,6 +281,9 @@ export function DeliveriesPage() {
               <MapPin aria-hidden="true" size={15} />
               {order.delivery_address}
             </div>
+            {order.landmark_description && (
+              <p className="mt-2 line-clamp-2 text-xs text-zinc-700 dark:text-zinc-300"><span className="font-semibold text-amber-600 dark:text-amber-400">{t('deliveries.landmarkShort')} : </span>{order.landmark_description}</p>
+            )}
           </motion.button>
         ))}
       </section>
@@ -218,7 +306,7 @@ export function DeliveriesPage() {
 
 export function DriverMapPage() {
   const { t } = useLanguage()
-  const { error, isLoading, orders, updateStatus, updatingOrderId } = useDriverOrders()
+  const { error, isLoading, orders, markDelivered, updateStatus, updatingOrderId } = useDriverOrders()
   const [position, setPosition] = useState(null)
   const [positionAccuracy, setPositionAccuracy] = useState(null)
   const [locationIssue, setLocationIssue] = useState(null)
@@ -338,6 +426,7 @@ export function DriverMapPage() {
           error={error}
           isUpdating={Number(updatingOrderId) === Number(activeOrder?.id)}
           onStatusChange={updateStatus}
+          onDeliveryConfirmed={markDelivered}
           order={activeOrder}
           position={position}
           positionAccuracy={positionAccuracy}

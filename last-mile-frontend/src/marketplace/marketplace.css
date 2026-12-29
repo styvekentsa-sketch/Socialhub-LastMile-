@@ -13,20 +13,20 @@
 
 @layer components {
   .mk-root {
-    --mk-bg: #09090b;
-    --mk-surface: #111113;
-    --mk-surface-raised: #18181b;
-    --mk-border: #27272a;
-    --mk-border-strong: #3f3f46;
-    --mk-text: #f4f4f5;
-    --mk-text-muted: #a1a1aa;
-    --mk-text-subtle: #71717a;
+    --mk-bg: #090d16;
+    --mk-surface: #111827;
+    --mk-surface-raised: #1a2332;
+    --mk-border: #1f2937;
+    --mk-border-strong: #374151;
+    --mk-text: #f9fafb;
+    --mk-text-muted: #9ca3af;
+    --mk-text-subtle: #6b7280;
     --mk-accent: #f59e0b;
-    --mk-input-bg: #09090b;
+    --mk-input-bg: #090d16;
     /* Boutons « contraste » : blancs sur fond sombre */
-    --mk-contrast: #ffffff;
-    --mk-contrast-hover: #e4e4e7;
-    --mk-on-contrast: #09090b;
+    --mk-contrast: #f9fafb;
+    --mk-contrast-hover: #e5e7eb;
+    --mk-on-contrast: #090d16;
     --scrollbar-track: #18181b;
     --scrollbar-thumb: #3f3f46;
 
@@ -177,6 +177,10 @@
 
   /* Accents lisibles sur fond clair (contraste AA) */
   --color-emerald-400: #047857;
+  /* Accents de la vitrine claire : emeraude (confiance) et ambre (actions cles) */
+  --color-emerald-500: #059669;
+  --color-amber-500: #d97706;
+  --color-amber-400: #b45309;
   --color-sky-300: #0369a1;
   --color-sky-400: #0284c7;
   --color-rose-400: #e11d48;
@@ -207,4 +211,25 @@
 
 .mk-root[data-mk-theme='light'] .mk-select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/*
+ * ---------- Theme sombre de la vitrine ----------
+ * Palette identique au tableau de bord operations (index.css, .dark), independamment du theme
+ * de l'espace prive : fond #090D16, surfaces #111827, bordures #1F2937, texte #F9FAFB / #9CA3AF.
+ */
+.mk-root[data-mk-theme='dark'] {
+  --color-zinc-50: #f9fafb;
+  --color-zinc-100: #f3f4f6;
+  --color-zinc-200: #e5e7eb;
+  --color-zinc-300: #d1d5db;
+  --color-zinc-400: #9ca3af;
+  --color-zinc-500: #6b7280;
+  --color-zinc-600: #4b5563;
+  --color-zinc-700: #374151;
+  --color-zinc-800: #1f2937;
+  --color-zinc-900: #111827;
+  --color-zinc-950: #090d16;
+  --color-emerald-400: #10b981;
+  --color-white: #f9fafb;
 }

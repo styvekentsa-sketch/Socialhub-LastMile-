@@ -1,11 +1,13 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertTriangle,
+  Banknote,
   CheckCircle2,
   ChevronDown,
   ClipboardList,
   Clock3,
   LoaderCircle,
+  LockKeyhole,
   MapPin,
   PackageCheck,
   Phone,
@@ -20,6 +22,9 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import StatusToast from '../components/notifications/StatusToast.jsx'
+import EscrowWalletWidget from '../components/wallet/EscrowWalletWidget.jsx'
+import { formatAmount } from '../components/wallet/formatAmount.js'
+import useEscrowWallet from '../components/wallet/useEscrowWallet.js'
 import AvatarTrigger from '../components/profile/AvatarTrigger.jsx'
 import { useAuth } from '../context/auth.js'
 import { useLanguage } from '../context/languageContext.js'
@@ -83,7 +88,7 @@ function StatusBadge({ status, t }) {
   }
 
   return (
-    <span className={`inline-flex items-center gap-2 rounded-md border px-2 py-1 text-[11px] font-medium ${meta.className}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold ${meta.className}`}>
       <span className="relative flex size-1.5 shrink-0">
         {meta.pingClass && <span className={`absolute inline-flex size-full animate-ping rounded-full opacity-70 ${meta.pingClass}`} />}
         <span className={`relative inline-flex size-1.5 rounded-full ${meta.dotClass}`} />
@@ -93,17 +98,29 @@ function StatusBadge({ status, t }) {
   )
 }
 
-function StatCard({ label, mobileLabel, value, icon: Icon, tone }) {
+const STAT_TONES = {
+  neutral: 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400',
+  sky: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
+  emerald: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  amber: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+}
+
+function StatCard({ label, mobileLabel, value, icon: Icon, tone = 'neutral', hint, className = '' }) {
   return (
-    <article className="min-w-0 rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900 sm:p-4">
-      <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 text-[11px] font-medium text-zinc-500 sm:text-xs">
+    <article className={`flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900 sm:p-4 ${className}`}>
+      <div className="flex items-center gap-2.5">
+        <span className={`grid size-8 shrink-0 place-items-center rounded-md sm:size-9 ${STAT_TONES[tone]}`}>
+          <Icon aria-hidden="true" size={16} strokeWidth={1.9} />
+        </span>
+        <p className="min-w-0 text-[11px] font-medium leading-snug text-zinc-500 sm:text-xs dark:text-zinc-400">
           <span className="sm:hidden">{mobileLabel}</span>
           <span className="hidden sm:inline">{label}</span>
         </p>
-        <Icon aria-hidden="true" className={tone} size={16} strokeWidth={1.8} />
       </div>
-      <p className="mt-3 text-xl font-semibold text-zinc-950 dark:text-zinc-50 sm:text-2xl">{value}</p>
+      <div className="min-w-0">
+        <p className="truncate text-xl font-semibold tabular-nums text-zinc-950 dark:text-zinc-50 sm:text-2xl">{value}</p>
+        {hint && <p className="mt-0.5 truncate text-[11px] text-zinc-500">{hint}</p>}
+      </div>
     </article>
   )
 }
@@ -216,19 +233,19 @@ function OrderMembers({ order, t }) {
     <div className="flex items-center gap-2">
       <div className="flex items-center gap-1.5" title={t('roles.merchant')}>
         <AvatarTrigger className="size-7 text-[10px]" inspect user={merchant} />
-        <span className="hidden max-w-24 truncate text-[11px] text-zinc-500 xl:block">{merchant.name}</span>
+        <span className="hidden max-w-28 truncate text-[11px] text-zinc-500 2xl:block">{merchant.name}</span>
       </div>
       {driver && (
         <div className="flex items-center gap-1.5" title={t('roles.driver')}>
           <AvatarTrigger className="size-7 text-[10px]" inspect user={driver} />
-          <span className="hidden max-w-24 truncate text-[11px] text-zinc-500 xl:block">{driver.name}</span>
+          <span className="hidden max-w-28 truncate text-[11px] text-zinc-500 2xl:block">{driver.name}</span>
         </div>
       )}
     </div>
   )
 }
 
-function DriverAssignment({ assigningOrderId, drivers, isLoading, onAssign, onLoad, order, t }) {
+function DriverAssignment({ assigningOrderId, drivers, isLoading, onAssign, onLoad, order, t, className = 'ml-auto w-52 text-left' }) {
   const [isOpen, setIsOpen] = useState(false)
   const isAssigning = Number(assigningOrderId) === Number(order.id)
   const isAnotherAssignmentRunning = assigningOrderId !== null && !isAssigning
@@ -244,14 +261,14 @@ function DriverAssignment({ assigningOrderId, drivers, isLoading, onAssign, onLo
 
   if (order.status !== 'pending') {
     return (
-      <span className="text-xs text-zinc-500">
+      <span className="whitespace-nowrap text-xs text-zinc-500">
         {order.driver_id ? t('dashboard.driverAssigned', { id: order.driver_id }) : t('dashboard.noAction')}
       </span>
     )
   }
 
   return (
-    <div className="min-w-[190px]">
+    <div className={className}>
       <button
         type="button"
         onClick={toggleMenu}
@@ -308,36 +325,37 @@ function DriverAssignment({ assigningOrderId, drivers, isLoading, onAssign, onLo
 
 function DesktopOrders({ assignment, isAdmin, language, orders, refreshVersion, t }) {
   return (
-    <motion.div key={refreshVersion} initial={{ opacity: 0.35 }} animate={{ opacity: 1 }} transition={{ duration: 0.32 }} className="hidden overflow-x-auto md:block">
-      <table className="w-full min-w-[650px] border-collapse text-left text-sm">
-        <thead className="bg-zinc-50 text-xs text-zinc-500 dark:bg-zinc-950/45">
+    <motion.div key={refreshVersion} initial={{ opacity: 0.35 }} animate={{ opacity: 1 }} transition={{ duration: 0.32 }} className={`hidden overflow-x-auto ${isAdmin ? 'xl:block' : 'md:block'}`}>
+      <table className={`w-full border-collapse text-left text-sm ${isAdmin ? 'min-w-[780px]' : 'min-w-[560px]'}`}>
+        <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/60">
           <tr>
-            <th className="px-5 py-3 font-medium">{t('dashboard.table.order')}</th>
-            <th className="px-5 py-3 font-medium">{t('dashboard.table.client')}</th>
-            <th className="px-5 py-3 font-medium">{t('dashboard.table.destination')}</th>
-            <th className="px-5 py-3 font-medium">{t('dashboard.table.status')}</th>
-            {isAdmin && <th className="px-5 py-3 font-medium">{t('dashboard.table.members')}</th>}
-            {isAdmin && <th className="px-5 py-3 font-medium">{t('dashboard.table.actions')}</th>}
-            <th className="px-5 py-3 text-right font-medium">{t('dashboard.table.created')}</th>
+            <th scope="col" className="whitespace-nowrap px-4 py-3">{t('dashboard.table.order')}</th>
+            <th scope="col" className="whitespace-nowrap px-4 py-3">{t('dashboard.table.client')}</th>
+            <th scope="col" className="whitespace-nowrap px-4 py-3">{t('dashboard.table.destination')}</th>
+            <th scope="col" className="whitespace-nowrap px-4 py-3">{t('dashboard.table.status')}</th>
+            {isAdmin && <th scope="col" className="whitespace-nowrap px-4 py-3">{t('dashboard.table.members')}</th>}
+            {isAdmin && <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">{t('dashboard.table.actions')}</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
           {orders.map((order) => (
-            <tr key={order.id} className="transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800/35">
-              <td className="px-5 py-4 font-mono text-xs font-semibold text-zinc-800 dark:text-zinc-200">#{order.id}</td>
-              <td className="px-5 py-4">
-                <p className="font-medium text-zinc-700 dark:text-zinc-300">{order.client_name}</p>
-                <p className="mt-1 text-xs text-zinc-400 dark:text-zinc-600">{order.client_phone}</p>
+            <tr key={order.id} className="align-middle transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
+              <td className="whitespace-nowrap px-4 py-3.5">
+                <p className="font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100">#{order.id}</p>
+                <p className="mt-1 text-[11px] text-zinc-500">{formatDate(order.created_at, language, t)}</p>
               </td>
-              <td className="max-w-52 px-5 py-4 text-zinc-500"><p className="truncate">{order.delivery_address}</p></td>
-              <td className="px-5 py-4"><StatusBadge status={order.status} t={t} /></td>
-              {isAdmin && <td className="px-5 py-4"><OrderMembers order={order} t={t} /></td>}
+              <td className="px-4 py-3.5">
+                <p className="max-w-44 truncate font-medium text-zinc-800 dark:text-zinc-200">{order.client_name}</p>
+                <p className="mt-1 whitespace-nowrap text-xs text-zinc-500">{order.client_phone}</p>
+              </td>
+              <td className="px-4 py-3.5 text-zinc-600 dark:text-zinc-400"><p className="max-w-56 truncate" title={order.delivery_address}>{order.delivery_address}</p></td>
+              <td className="whitespace-nowrap px-4 py-3.5"><StatusBadge status={order.status} t={t} /></td>
+              {isAdmin && <td className="px-4 py-3.5"><OrderMembers order={order} t={t} /></td>}
               {isAdmin && (
-                <td className="px-5 py-4 align-top">
+                <td className="px-4 py-3.5 text-right">
                   <DriverAssignment {...assignment} order={order} t={t} />
                 </td>
               )}
-              <td className="px-5 py-4 text-right font-mono text-[11px] text-zinc-400 dark:text-zinc-600">{formatDate(order.created_at, language, t)}</td>
             </tr>
           ))}
         </tbody>
@@ -348,7 +366,7 @@ function DesktopOrders({ assignment, isAdmin, language, orders, refreshVersion, 
 
 function MobileOrders({ assignment, isAdmin, orders, refreshVersion, t }) {
   return (
-    <motion.div key={refreshVersion} initial={{ opacity: 0.35 }} animate={{ opacity: 1 }} transition={{ duration: 0.32 }} className="divide-y divide-zinc-200 dark:divide-zinc-800 md:hidden">
+    <motion.div key={refreshVersion} initial={{ opacity: 0.35 }} animate={{ opacity: 1 }} transition={{ duration: 0.32 }} className={`divide-y divide-zinc-200 dark:divide-zinc-800 ${isAdmin ? 'xl:hidden' : 'md:hidden'}`}>
       {orders.map((order) => (
         <article key={order.id} className="p-4">
           <div className="flex items-start gap-3">
@@ -368,7 +386,7 @@ function MobileOrders({ assignment, isAdmin, orders, refreshVersion, t }) {
                 <span className="truncate">{order.delivery_address}</span>
               </div>
               {isAdmin && <div className="mt-3"><OrderMembers order={order} t={t} /></div>}
-              {isAdmin && <div className="mt-3"><DriverAssignment {...assignment} order={order} t={t} /></div>}
+              {isAdmin && <div className="mt-3"><DriverAssignment {...assignment} order={order} t={t} className="w-full max-w-xs" /></div>}
             </div>
           </div>
         </article>
@@ -385,6 +403,7 @@ export default function MerchantDashboard() {
   const navigate = useNavigate()
   const canCreate = user.role === 'merchant'
   const isAdmin = user.role === 'admin'
+  const walletState = useEscrowWallet(canCreate)
   const [orders, setOrders] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -625,10 +644,17 @@ export default function MerchantDashboard() {
         )}
       </label>
 
-      <section className="grid grid-cols-3 gap-2 sm:gap-3" aria-label={t('dashboard.statsLabel')}>
-        <StatCard label={t('dashboard.total')} mobileLabel={t('dashboard.totalMobile')} value={stats.total} icon={ClipboardList} tone="text-zinc-400" />
-        <StatCard label={t('dashboard.active')} mobileLabel={t('dashboard.active')} value={stats.active} icon={Clock3} tone="text-cyan-400" />
-        <StatCard label={t('dashboard.delivered')} mobileLabel={t('dashboard.delivered')} value={stats.delivered} icon={CheckCircle2} tone="text-emerald-400" />
+      {/* Indicateurs : activite (3) + sequestre pour les marchands (2) */}
+      <section className={`grid gap-2 sm:gap-3 ${canCreate ? 'grid-cols-6 xl:grid-cols-5' : 'grid-cols-3'}`} aria-label={t('dashboard.statsLabel')}>
+        <StatCard className={canCreate ? 'col-span-2 xl:col-span-1' : ''} label={t('dashboard.total')} mobileLabel={t('dashboard.totalMobile')} value={stats.total} icon={ClipboardList} tone="neutral" />
+        <StatCard className={canCreate ? 'col-span-2 xl:col-span-1' : ''} label={t('dashboard.active')} mobileLabel={t('dashboard.active')} value={stats.active} icon={Clock3} tone="sky" />
+        <StatCard className={canCreate ? 'col-span-2 xl:col-span-1' : ''} label={t('dashboard.delivered')} mobileLabel={t('dashboard.delivered')} value={stats.delivered} icon={CheckCircle2} tone="emerald" />
+        {canCreate && (
+          <>
+            <StatCard className="col-span-3 xl:col-span-1" label={t('wallet.kpiPending')} mobileLabel={t('wallet.kpiPending')} hint={t('wallet.kpiPendingHint')} value={walletState.wallet ? formatAmount(walletState.wallet.pending_balance, language) : '—'} icon={LockKeyhole} tone="amber" />
+            <StatCard className="col-span-3 xl:col-span-1" label={t('wallet.kpiAvailable')} mobileLabel={t('wallet.kpiAvailable')} hint={t('wallet.kpiAvailableHint')} value={walletState.wallet ? formatAmount(walletState.wallet.available_balance, language) : '—'} icon={Banknote} tone="emerald" />
+          </>
+        )}
       </section>
 
       <AnimatePresence>
@@ -647,7 +673,8 @@ export default function MerchantDashboard() {
         )}
       </AnimatePresence>
 
-      <div className={`mt-5 grid items-start gap-5 ${canCreate ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
+      <div className={`mt-5 grid items-start gap-5 ${canCreate ? 'lg:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
+        <div className="min-w-0 space-y-5">
         <section className="min-w-0 overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-4 dark:border-zinc-800 sm:px-5">
             <div>
@@ -695,8 +722,12 @@ export default function MerchantDashboard() {
           )}
         </section>
 
+        {/* Historique du sequestre (marchands) : sous la liste, le panneau de creation reste visible */}
+        {canCreate && <EscrowWalletWidget walletState={walletState} language={language} t={t} />}
+        </div>
+
         {canCreate && (
-          <aside className="sticky top-6 hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 lg:block">
+          <aside className="sticky top-4 hidden max-h-[calc(100dvh-7.5rem)] overflow-y-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 lg:block">
             <div className="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
               <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('dashboard.newOrder')}</h3>
               <p className="mt-1 text-xs text-zinc-400 dark:text-zinc-600">{t('common.pendingStatus')}</p>

@@ -48,7 +48,7 @@ const PRIVATE_SEGMENTS = new Set(['espace', 'orders', 'create', 'catalog', 'soci
 const isShopCheckout = (pathname) => /^\/shop\/[^/]+\/commande\/?$/.test(pathname)
 
 // Ecran d'attente du portail : meme fond que le theme choisi, sans l'ecran de demarrage de l'espace prive
-const MarketplaceFallback = () => <div className={`h-dvh ${readMarketplaceTheme() === 'dark' ? 'bg-[#09090b]' : 'bg-[#f8fafc]'}`} />
+const MarketplaceFallback = () => <div className={`h-dvh ${readMarketplaceTheme() === 'dark' ? 'bg-[#090d16]' : 'bg-[#f8fafc]'}`} />
 
 function DashboardRedirect() {
   const { user } = useAuth()

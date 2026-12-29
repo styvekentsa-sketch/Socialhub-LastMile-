@@ -264,6 +264,12 @@ try {
     await pool.query('DELETE FROM delivery_logs WHERE order_id IN (?)', [createdOrderIds]);
     await pool.query('DELETE FROM order_items WHERE order_id IN (?)', [createdOrderIds]);
     await pool.query('DELETE FROM orders WHERE id IN (?)', [createdOrderIds]);
+    // Sequestre : les mouvements des commandes de test sont supprimes avec elles ; soldes recalcules depuis le journal
+    const [[walletShop]] = await pool.query("SELECT id FROM users WHERE shop_slug = ? AND role = 'merchant'", [SHOP]);
+    await pool.query(`INSERT INTO merchant_wallets (merchant_id, pending_balance, available_balance)
+      SELECT ?, COALESCE(SUM(CASE type WHEN 'hold' THEN amount ELSE -amount END), 0), COALESCE(SUM(CASE WHEN type = 'release' THEN amount ELSE 0 END), 0)
+      FROM escrow_transactions WHERE merchant_id = ?
+      ON DUPLICATE KEY UPDATE pending_balance = VALUES(pending_balance), available_balance = VALUES(available_balance)`, [walletShop.id, walletShop.id]);
   }
   for (const { id, stock } of stockBackup) await pool.query('UPDATE products SET stock = ? WHERE id = ?', [stock, id]);
   await pool.end();

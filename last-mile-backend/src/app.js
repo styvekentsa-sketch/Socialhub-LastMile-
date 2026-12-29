@@ -16,6 +16,7 @@ import driverRoutes from './routes/driverRoutes.js';
 import merchantRoutes from './routes/merchantRoutes.js';
 import marketplaceRoutes from './routes/marketplaceRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
+import deliveryRoutes from './routes/deliveryRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
 import productRoutes from './routes/productRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
@@ -60,6 +61,7 @@ app.use('/api/drivers', driverRoutes);
 app.use('/api/merchant', merchantRoutes);
 app.use('/api/marketplace', marketplaceRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/deliveries', deliveryRoutes);
 app.use(notFoundHandler);
 app.use(globalErrorHandler);
 

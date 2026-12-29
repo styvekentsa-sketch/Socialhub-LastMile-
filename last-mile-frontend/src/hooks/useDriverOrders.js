@@ -71,5 +71,13 @@ export default function useDriverOrders() {
     }
   }
 
-  return { error, isLoading, orders, refresh, updateStatus, updatingOrderId }
+  // Remise validee par code PIN (le serveur a deja livre la commande) : mise a jour locale et diffusion
+  const markDelivered = (orderId) => {
+    setOrders((currentOrders) => currentOrders.map((order) => (
+      Number(order.id) === Number(orderId) ? { ...order, status: 'delivered' } : order
+    )))
+    socket?.emit('driver_status_changed', { order_id: orderId, status: 'delivered' })
+  }
+
+  return { error, isLoading, markDelivered, orders, refresh, updateStatus, updatingOrderId }
 }

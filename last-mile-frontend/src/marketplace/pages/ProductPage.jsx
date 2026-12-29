@@ -5,6 +5,7 @@ import { useCart } from '../cart/cartContext.js'
 import { usePreferences } from '../collections/collectionsContext.js'
 import EmptyState from '../components/EmptyState.jsx'
 import ProductCard from '../components/ProductCard.jsx'
+import BuyerProtectionBadge from '../components/BuyerProtectionBadge.jsx'
 import CompareButton from '../components/CompareButton.jsx'
 import ReviewForm from '../components/ReviewForm.jsx'
 import { RatingSummary, StarRating } from '../components/StarRating.jsx'
@@ -107,6 +108,8 @@ function BuyBox({ product }) {
         <WishlistButton product={product} variant="button" />
         <CompareButton product={product} />
       </div>
+
+      <BuyerProtectionBadge compact className="mt-5" />
 
       <div className="mt-5 space-y-4 border-t border-zinc-800 pt-5">
         <div className="flex gap-3">

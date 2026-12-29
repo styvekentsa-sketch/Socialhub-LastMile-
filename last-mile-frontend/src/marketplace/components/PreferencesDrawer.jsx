@@ -71,7 +71,7 @@ const segmentClass = (isActive) => `inline-flex h-9 flex-1 items-center justify-
  * theme, devise, quartier de livraison par defaut et effacement des donnees locales.
  */
 export default function PreferencesDrawer({ isOpen, onClose, theme, onThemeChange, focusSection = null }) {
-  const { t } = useMarketplaceText()
+  const { t, language, setLanguage } = useMarketplaceText()
   const { currency, setCurrency } = useCurrency()
   const preferences = usePreferences()
   const cart = useCart()
@@ -129,6 +129,17 @@ export default function PreferencesDrawer({ isOpen, onClose, theme, onThemeChang
               {[['light', Sun, 'prefs.light'], ['dark', Moon, 'prefs.dark']].map(([value, Icon, label]) => (
                 <button key={value} type="button" role="radio" aria-checked={theme === value} onClick={() => onThemeChange(value)} className={segmentClass(theme === value)}>
                   <Icon aria-hidden="true" size={15} />{t(label)}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section aria-labelledby="mk-prefs-language">
+            <h3 id="mk-prefs-language" className="text-sm font-semibold text-white">{t('nav.language')}</h3>
+            <div role="radiogroup" aria-labelledby="mk-prefs-language" className="mt-3 flex gap-1 rounded-lg border border-zinc-800 p-1">
+              {[['fr', 'Français'], ['en', 'English']].map(([code, label]) => (
+                <button key={code} type="button" role="radio" aria-checked={language === code} onClick={() => setLanguage(code)} className={segmentClass(language === code)}>
+                  {label}
                 </button>
               ))}
             </div>

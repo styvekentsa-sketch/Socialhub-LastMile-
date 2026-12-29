@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { MarketplaceModel, PRODUCT_SORTS } from '../models/marketplaceModel.js';
 import { normalizeTrackingCode } from '../utils/trackingCode.js';
 
@@ -206,6 +207,10 @@ export const trackParcel = async (req, res, next) => {
     if (!tracking || isUnpaidShopOrder) throw createHttpError('Aucun colis ne correspond a ce code de suivi.', 404);
 
     const { order, history } = tracking;
+    // Lien de suivi prive (?access=jeton) : seul l'acheteur le possede ; il affiche le code de remise
+    const access = typeof req.query.access === 'string' ? req.query.access.trim() : '';
+    const hasBuyerAccess = Boolean(order.buyer_access_token && /^[0-9a-f]{32}$/.test(access)
+      && timingSafeEqual(Buffer.from(access), Buffer.from(order.buyer_access_token)));
     // picked_up est une etape intermediaire entre picking et in_transit ;
     // echec et annulation ne sont pas des etapes de la barre (index -1)
     const stepStatus = order.status === 'picked_up' ? 'picking' : order.status;
@@ -220,7 +225,12 @@ export const trackParcel = async (req, res, next) => {
       shop: { name: order.shop_name, slug: order.shop_slug },
       created_at: order.created_at,
       updated_at: order.updated_at,
-      history: history.map((entry) => ({ status: entry.status, at: entry.at }))
+      history: history.map((entry) => ({ status: entry.status, at: entry.at })),
+      // Protection acheteur : etat du sequestre (aucune donnee personnelle)
+      buyer_protection: { escrow_status: order.escrow_status },
+      buyer_access: hasBuyerAccess,
+      // Code secret de remise : uniquement via le lien prive, tant que la commande n'est pas cloturee
+      delivery_pin_code: hasBuyerAccess && !FINAL_STATUSES.has(order.status) ? order.delivery_pin_code : null
     });
   } catch (error) {
     return next(error);

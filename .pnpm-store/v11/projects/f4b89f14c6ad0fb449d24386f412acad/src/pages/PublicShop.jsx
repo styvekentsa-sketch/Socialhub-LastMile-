@@ -11,6 +11,7 @@ import {
   PackageOpen,
   Phone,
   Plus,
+  ShieldCheck,
   ShoppingBag,
   Smartphone,
   UserRound,
@@ -22,6 +23,8 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import LanguageSwitcher from '../components/settings/LanguageSwitcher.jsx'
 import ThemeToggle from '../components/settings/ThemeToggle.jsx'
 import UserAvatar from '../components/profile/UserAvatar.jsx'
+import DeliveryLocationPicker from '../components/checkout/DeliveryLocationPicker.jsx'
+import { LANDMARK_MIN_LENGTH } from '../components/checkout/deliveryLocation.js'
 import { useLanguage } from '../context/languageContext.js'
 import useAutoRefresh from '../hooks/useAutoRefresh.js'
 import { getApiErrorMessage } from '../services/api.js'
@@ -126,7 +129,7 @@ function WaitingPayment({ checkout, countdown, language, payment, t }) {
   )
 }
 
-function CheckoutSheet({ amount, cartItems, checkout, countdown, error, isLoading, language, onChange, onClose, onSubmit, pendingPayment, t }) {
+function CheckoutSheet({ amount, cartItems, checkout, countdown, deliveryLocation, error, isLoading, language, onChange, onClose, onDeliveryLocationChange, onSubmit, pendingPayment, t }) {
   const total = formatCurrency(amount, language)
   const paymentOptions = [
     { value: 'orange_money', label: t('socialHub.orangeMoney'), detail: t('socialHub.mobileMoneyDetail'), selected: 'border-orange-500 bg-orange-500/8', hover: 'hover:border-orange-500/70' },
@@ -207,6 +210,16 @@ function CheckoutSheet({ amount, cartItems, checkout, countdown, error, isLoadin
             </span>
           </label>
 
+          <DeliveryLocationPicker district={checkout.district} value={deliveryLocation} onChange={onDeliveryLocationChange} t={t} />
+
+          <div className="flex gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
+            <ShieldCheck aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" size={17} />
+            <div>
+              <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">{t('landmark.protectionTitle')}</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">{t('landmark.protectionText')}</p>
+            </div>
+          </div>
+
           <fieldset>
             <legend className="mb-2 text-xs font-medium text-zinc-500">{t('socialHub.paymentMethod')}</legend>
             <div className="grid gap-2 sm:grid-cols-3">
@@ -269,6 +282,28 @@ function SuccessSheet({ checkoutResult, district, language, onClose, t }) {
         <p className="mt-5 text-[10px] font-semibold uppercase text-emerald-600 dark:text-emerald-400">{t('socialHub.paid')}</p>
         <h2 className="mt-2 text-xl font-semibold text-zinc-950 dark:text-zinc-100">{t('socialHub.successTitle')}</h2>
         <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-zinc-500">{t('socialHub.successDetail', { id: checkoutResult.order.id })}</p>
+        {checkoutResult.order.delivery_pin_code && (
+          <div className="mt-5 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-left">
+            <p className="text-[10px] font-semibold uppercase text-amber-700 dark:text-amber-400">{t('landmark.pinTitle')}</p>
+            <p className="mt-1 font-mono text-3xl font-semibold tracking-[0.3em] text-zinc-950 dark:text-white" aria-label={t('landmark.pinAria', { pin: checkoutResult.order.delivery_pin_code.split('').join(' ') })}>{checkoutResult.order.delivery_pin_code}</p>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">{t('landmark.pinHelp')}</p>
+          </div>
+        )}
+        {checkoutResult.order.tracking_code && (
+          <p className="mt-3 text-xs text-zinc-500">{t('landmark.trackingCode')} : <span className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">{checkoutResult.order.tracking_code}</span></p>
+        )}
+        {checkoutResult.order.tracking_code && checkoutResult.order.buyer_access_token && (
+          <div className="mt-3 rounded-lg border border-zinc-200 p-3 text-left dark:border-zinc-800">
+            <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">{t('landmark.privateLinkTitle')}</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">{t('landmark.privateLinkHelp')}</p>
+            <a
+              href={`/suivi/${checkoutResult.order.tracking_code}?acces=${checkoutResult.order.buyer_access_token}`}
+              className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 underline underline-offset-2 dark:text-amber-400"
+            >
+              {t('landmark.privateLinkOpen')}
+            </a>
+          </div>
+        )}
         <div className="mt-5 flex items-center justify-between border-y border-zinc-200 py-3 text-sm dark:border-zinc-800">
           <span className="text-zinc-500">{t('socialHub.total')}</span>
           <span className="font-semibold text-zinc-950 dark:text-zinc-100">{formatCurrency(checkoutResult.order.total, language)}</span>
@@ -308,6 +343,8 @@ export default function PublicShop({ installControl }) {
   const [catalog, setCatalog] = useState(null)
   const [cart, setCart] = useState({})
   // Quartier par defaut choisi dans les preferences de la marketplace (s'il est desservi)
+  // Point exact (GPS / marqueur), repere visuel et photo facultative du repere
+  const [deliveryLocation, setDeliveryLocation] = useState({ point: null, landmark: '', photoId: null })
   const [checkout, setCheckout] = useState(() => {
     try {
       const zone = JSON.parse(window.localStorage.getItem('last-mile-marketplace-zone') || '""')
@@ -410,7 +447,14 @@ export default function PublicShop({ installControl }) {
       setCheckoutResult({
         ...pendingPayment,
         payment_status: 'paid',
-        order: { ...pendingPayment.order, total: payload.total ?? pendingPayment.order.total },
+        order: {
+          ...pendingPayment.order,
+          total: payload.total ?? pendingPayment.order.total,
+          // Transmis au seul client (salle privee du paiement) une fois la commande payee
+          tracking_code: payload.tracking_code ?? pendingPayment.order.tracking_code,
+          delivery_pin_code: payload.delivery_pin_code ?? pendingPayment.order.delivery_pin_code,
+          buyer_access_token: payload.buyer_access_token ?? pendingPayment.order.buyer_access_token,
+        },
       })
       setPendingPayment(null)
       setIsCheckoutOpen(false)
@@ -462,6 +506,11 @@ export default function PublicShop({ installControl }) {
       return
     }
 
+    if (deliveryLocation.landmark.trim().length < LANDMARK_MIN_LENGTH) {
+      setCheckoutError(t('landmark.required'))
+      return
+    }
+
     setIsCheckingOut(true)
     setCheckoutError('')
 
@@ -473,7 +522,10 @@ export default function PublicShop({ installControl }) {
           name: checkout.name.trim(),
           phone: checkout.phone.trim(),
           district: checkout.district,
+          landmark: deliveryLocation.landmark.trim(),
         },
+        ...(deliveryLocation.point ? { delivery_point: { latitude: deliveryLocation.point[0], longitude: deliveryLocation.point[1] } } : {}),
+        ...(deliveryLocation.photoId ? { landmark_photo_id: deliveryLocation.photoId } : {}),
         payment_method: checkout.payment_method,
       })
 
@@ -485,6 +537,9 @@ export default function PublicShop({ installControl }) {
           return purchasedItem ? { ...product, stock: Number(product.stock) - purchasedItem.quantity } : product
         }),
       } : currentCatalog)
+
+      // Commande creee : le repere et la photo appartiennent a cette commande
+      setDeliveryLocation({ point: null, landmark: '', photoId: null })
 
       if (data.requires_confirmation) {
         setPendingPayment(data)
@@ -587,6 +642,8 @@ export default function PublicShop({ installControl }) {
             cartItems={cartItems}
             checkout={checkout}
             countdown={countdown}
+            deliveryLocation={deliveryLocation}
+            onDeliveryLocationChange={(next) => { setDeliveryLocation(next); setCheckoutError('') }}
             error={checkoutError}
             isLoading={isCheckingOut}
             language={language}

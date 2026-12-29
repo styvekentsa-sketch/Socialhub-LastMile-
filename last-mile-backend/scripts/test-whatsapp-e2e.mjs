@@ -83,10 +83,14 @@ const runScenario = async (label) => {
   const forbidden = await call('PUT', `/api/orders/${orderId}/status`, T.driver, { status: 'delivered' });
   timings.push(['PUT status delivered (saut interdit)', forbidden.status, forbidden.ms]);
 
-  for (const status of ['picking', 'in_transit', 'delivered']) {
+  for (const status of ['picking', 'in_transit']) {
     const r = await call('PUT', `/api/orders/${orderId}/status`, T.driver, { status });
     timings.push([`PUT status ${status}`, r.status, r.ms]);
   }
+  // Remise : validee par le code PIN du client (la route de statut refuse « delivered » pour une commande avec code)
+  const [[{ delivery_pin_code: pin }]] = await pool.query('SELECT delivery_pin_code FROM orders WHERE id = ?', [orderId]);
+  const delivered = await call('POST', `/api/deliveries/${orderId}/confirm-pin`, T.driver, { pin });
+  timings.push(['POST confirm-pin (delivered)', delivered.status, delivered.ms]);
 
   const checkout = await call('POST', '/api/public/checkout', null, {
     shop_slug: SHOP_SLUG, payment_method: 'orange_money',
@@ -183,6 +187,11 @@ try {
     await pool.query('DELETE FROM delivery_logs WHERE order_id IN (?)', [ids]);
     await pool.query('DELETE FROM order_items WHERE order_id IN (?)', [ids]);
     await pool.query('DELETE FROM orders WHERE id IN (?)', [ids]);
+    // Sequestre : les mouvements des commandes de test sont supprimes avec elles ; soldes recalcules depuis le journal
+    await pool.query(`INSERT INTO merchant_wallets (merchant_id, pending_balance, available_balance)
+      SELECT ?, COALESCE(SUM(CASE type WHEN 'hold' THEN amount ELSE -amount END), 0), COALESCE(SUM(CASE WHEN type = 'release' THEN amount ELSE 0 END), 0)
+      FROM escrow_transactions WHERE merchant_id = ?
+      ON DUPLICATE KEY UPDATE pending_balance = VALUES(pending_balance), available_balance = VALUES(available_balance)`, [MERCHANT_ID, MERCHANT_ID]);
     console.log(`\nNettoyage : commandes de test supprimees ${ids.join(', ')}`);
   }
   if (product) {
