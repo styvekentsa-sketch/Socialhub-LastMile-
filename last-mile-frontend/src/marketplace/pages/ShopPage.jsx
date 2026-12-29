@@ -48,7 +48,7 @@ function ShopHeader({ shop }) {
             </span>
             <div className="min-w-0 pb-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-semibold text-white md:text-3xl">{shop.name}</h1>
+                <h1 className="mk-display text-[clamp(1.5rem,1.2rem+1.2vw,2.25rem)]">{shop.name}</h1>
                 {shop.verified && <VerifiedBadge />}
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -141,7 +141,7 @@ function ShopShowcase({ slug }) {
       <section className="mk-container py-10" aria-labelledby="mk-shop-products">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 id="mk-shop-products" className="text-xl font-semibold text-white">{t('shopPage.catalogTitle')}</h2>
+            <h2 id="mk-shop-products" className="mk-heading">{t('shopPage.catalogTitle')}</h2>
             <p className="mt-1 text-sm text-zinc-500">{total === 1 ? t('catalog.countOne') : t('catalog.count', { count: formatNumber(total) })}</p>
           </div>
           <label className="flex items-center gap-3 text-sm text-zinc-400">

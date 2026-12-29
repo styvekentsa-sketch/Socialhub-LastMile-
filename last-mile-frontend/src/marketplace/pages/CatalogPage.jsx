@@ -110,7 +110,8 @@ export default function CatalogPage() {
     <div className="mk-container py-12">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-800 pb-6">
         <div>
-          <h1 className="text-3xl font-semibold text-white">{values.q ? t('catalog.resultsFor', { q: values.q }) : t('catalog.title')}</h1>
+          <p className="mk-eyebrow">{t('signature.eyebrowCatalog')}</p>
+          <h1 className="mk-display mt-2">{values.q ? t('catalog.resultsFor', { q: values.q }) : t('catalog.title')}</h1>
           <p className="mt-2 text-sm text-zinc-400" aria-live="polite">
             {result.status === 'ready' && (total === 1 ? t('catalog.countOne') : t('catalog.count', { count: formatNumber(total) }))}
           </p>

@@ -1,4 +1,4 @@
-import { BadgeCheck, ChevronRight, CircleAlert, CreditCard, Minus, Package, Plus, ShieldCheck, ShoppingCart, Store, Truck, Zap } from 'lucide-react'
+import { BadgeCheck, Box, ChevronRight, CircleAlert, CreditCard, Minus, Package, Plus, ShieldCheck, ShoppingCart, Store, Truck, Zap } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCart } from '../cart/cartContext.js'
@@ -14,6 +14,7 @@ import WishlistButton from '../components/WishlistButton.jsx'
 import { useMarketplaceText } from '../i18n.js'
 import { fetchProductDetails, getErrorKey, isRequestCancelled } from '../services/marketplaceApi.js'
 import usePageTitle from '../usePageTitle.js'
+import { showcasePathFor } from '../showcase/registry.js'
 
 const LOW_STOCK_THRESHOLD = 5
 const ZOOM = 2.2
@@ -108,6 +109,11 @@ function BuyBox({ product }) {
         <WishlistButton product={product} variant="button" />
         <CompareButton product={product} />
       </div>
+
+      {/* Vitrine 3D : scene dediee si elle existe, scene generique sinon (three.js charge a l'ouverture) */}
+      <Link to={showcasePathFor(product)} viewTransition className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 text-sm font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:text-white">
+        <Box aria-hidden="true" size={16} />{t('showcase.view3d')}
+      </Link>
 
       <BuyerProtectionBadge compact className="mt-5" />
 
@@ -243,7 +249,7 @@ function ProductDetails({ data }) {
 
         <div className="flex flex-col gap-6 lg:col-span-4">
           <div>
-            <h1 className="text-2xl font-semibold leading-snug text-white md:text-3xl">{product.name}</h1>
+            <h1 className="mk-display text-[clamp(1.5rem,1.2rem+1.2vw,2.25rem)]">{product.name}</h1>
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
               <Link to={`/shop/${product.shop.slug}`} className="inline-flex items-center gap-1.5 text-sm text-zinc-300 underline-offset-4 hover:text-white hover:underline">
                 <Store aria-hidden="true" size={15} className="text-zinc-500" />

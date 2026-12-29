@@ -32,7 +32,7 @@ export default function ProductCard({ product }) {
     <div className="relative h-full">
     <Link
       to={`/produits/${product.id}`}
-      className="group flex h-full flex-col overflow-hidden rounded-lg border border-zinc-800 bg-[var(--mk-surface)] transition-colors hover:border-zinc-600"
+      className="mk-card group flex h-full flex-col overflow-hidden rounded-xl border border-zinc-800 bg-[var(--mk-surface)]"
     >
       <div className="relative aspect-[4/3] overflow-hidden border-b border-zinc-800 bg-zinc-900">
         {showImage ? (
@@ -41,7 +41,7 @@ export default function ProductCard({ product }) {
             alt={product.name}
             loading="lazy"
             onError={() => setHasImageError(true)}
-            className="absolute inset-0 size-full object-cover"
+            className="mk-card-media absolute inset-0 size-full object-cover"
           />
         ) : (
           <div className="absolute inset-0 grid place-items-center text-zinc-600" role="img" aria-label={t('product.noImage')}>

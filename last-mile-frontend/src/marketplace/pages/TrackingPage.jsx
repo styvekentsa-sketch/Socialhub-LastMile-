@@ -213,7 +213,8 @@ export default function TrackingPage() {
   return (
     <div className="mk-container grid gap-12 py-12 lg:grid-cols-12">
       <div className="lg:col-span-5">
-        <h1 className="text-3xl font-semibold text-white">{t('tracking.title')}</h1>
+        <p className="mk-eyebrow">{t('signature.eyebrowTracking')}</p>
+        <h1 className="mk-display mt-2">{t('tracking.title')}</h1>
         <p className="mt-2 text-sm text-zinc-400">{t('tracking.subtitle')}</p>
         <div className="mt-8">
           <TrackingForm key={code} initialCode={code} />

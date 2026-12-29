@@ -66,7 +66,8 @@ export default function ShopsPage() {
     <div className="mk-container py-12">
       <div className="flex flex-col gap-6 border-b border-zinc-800 pb-8 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold text-white">{t('shopsPage.title')}</h1>
+          <p className="mk-eyebrow">{t('signature.eyebrowShops')}</p>
+          <h1 className="mk-display mt-2">{t('shopsPage.title')}</h1>
           <p className="mt-2 text-sm text-zinc-400">{t('shopsPage.subtitle')}</p>
         </div>
         <ShopSearch key={q} defaultValue={q} onSearch={search} />

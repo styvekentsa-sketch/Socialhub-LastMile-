@@ -452,7 +452,7 @@ function MarketplaceShell() {
     <CartProvider>
       <div ref={scrollRef} data-surface="marketplace" data-mk-theme={theme} className="mk-root h-dvh overflow-y-auto">
         <Header categories={categories} theme={theme} onToggleTheme={toggleTheme} onOpenPreferences={openPreferences} />
-        <main id="mk-main">
+        <main id="mk-main" className="mk-page">
           <Outlet context={{ scrollRef, categories, openPreferences: openPrivacyChoices }} />
         </main>
         <Footer onManageConsent={openPrivacyChoices} />

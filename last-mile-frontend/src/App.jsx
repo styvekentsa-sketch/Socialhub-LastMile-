@@ -41,6 +41,9 @@ const MarketplaceNotFound = lazy(() => import('./marketplace/pages/NotFoundPage.
 const MarketplaceShop = lazy(() => import('./marketplace/pages/ShopPage.jsx'))
 const MarketplaceWishlist = lazy(() => import('./marketplace/pages/WishlistPage.jsx'))
 const MarketplaceLegal = lazy(() => import('./marketplace/pages/LegalPage.jsx'))
+const MarketplaceShowcase = lazy(() => import('./marketplace/showcase/ShowcasePage.jsx'))
+// Vitrine 3D de n'importe quel produit (scene generique si le produit n'a pas de scene dediee)
+const MarketplaceShowcaseProduct = lazy(() => import('./marketplace/showcase/ShowcaseProductPage.jsx'))
 
 // Premier segment d'URL des pages qui ne relevent pas du portail public
 const PRIVATE_SEGMENTS = new Set(['espace', 'orders', 'create', 'catalog', 'social', 'tracking', 'deliveries', 'map', 'profile'])
@@ -79,6 +82,9 @@ function AnimatedRoutes() {
           <Route path="wishlist" element={<MarketplaceWishlist />} />
           <Route path="privacy-policy" element={<MarketplaceLegal key="privacy" doc="privacy" />} />
           <Route path="terms" element={<MarketplaceLegal key="terms" doc="terms" />} />
+          <Route path="vitrine" element={<MarketplaceShowcase />} />
+          <Route path="vitrine/produit/:productId" element={<MarketplaceShowcaseProduct />} />
+          <Route path="vitrine/:sceneId" element={<MarketplaceShowcase />} />
           <Route path="suivi" element={<MarketplaceTracking />} />
           <Route path="suivi/:code" element={<MarketplaceTracking />} />
           <Route path="devenir-partenaire" element={<MarketplacePartner />} />

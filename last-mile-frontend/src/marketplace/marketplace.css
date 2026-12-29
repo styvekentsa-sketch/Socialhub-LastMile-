@@ -3,6 +3,8 @@
  * ISOLATION : toutes les regles sont prefixees par .mk-root ou .mk-.
  * Une fois charge, ce fichier reste actif dans toute l'application (fonctionnement de Vite) :
  * aucun selecteur global n'est donc autorise ici. index.css n'est pas modifie.
+ * Seule exception : les pseudo-elements ::view-transition (fin du fichier), inactifs tant qu'un lien du
+ * portail ne demande pas explicitement une transition de page.
  *
  * Themes : clair par defaut (data-mk-theme="light"), sombre au choix (data-mk-theme="dark"),
  * independants du theme de l'espace prive. Voir les jetons ci-dessous et la section « Theme clair ».
@@ -29,6 +31,10 @@
     --mk-on-contrast: #090d16;
     --scrollbar-track: #18181b;
     --scrollbar-thumb: #3f3f46;
+    /* Signature « vitrine » : mouvement et halo communs a toutes les pages du portail */
+    --mk-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --mk-duration: 220ms;
+    --mk-glow-strength: 18%;
 
     color-scheme: dark;
     background-color: var(--mk-bg);
@@ -109,6 +115,118 @@
     display: none;
   }
 
+  /*
+   * ---------- Signature « vitrine » (design system commun) ----------
+   * Reprise de la direction de /vitrine sur tout le portail : sur-titre en capitales espacees,
+   * titres serres et contrastes, panneaux translucides, cartes qui se soulevent, halo d'accent,
+   * focus visible homogene. Les utilitaires Tailwind (couche utilities) restent prioritaires.
+   */
+  .mk-eyebrow {
+    color: var(--mk-accent);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+
+  .mk-display {
+    color: var(--mk-text);
+    font-size: clamp(1.875rem, 1.35rem + 1.9vw, 2.875rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+  }
+
+  .mk-heading {
+    color: var(--mk-text);
+    font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  /* Texte geant en arriere-plan (vitrine, apercu, encart d'accueil) */
+  .mk-oversized {
+    color: var(--mk-border);
+    font-size: clamp(4.5rem, 20vw, 18rem);
+    font-weight: 900;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    opacity: 0.75;
+  }
+
+  .mk-panel {
+    border: 1px solid var(--mk-border);
+    border-radius: 16px;
+    background-color: color-mix(in srgb, var(--mk-surface) 90%, transparent);
+    box-shadow: 0 24px 48px -24px rgb(0 0 0 / 0.45);
+    backdrop-filter: blur(12px);
+  }
+
+  /* Halo d'accent (fond des encarts vitrine) */
+  .mk-glow {
+    background: radial-gradient(ellipse 60% 55% at 50% 45%, color-mix(in srgb, var(--showcase-accent, var(--mk-accent)) var(--mk-glow-strength), transparent), transparent 70%);
+  }
+
+  /* Cartes cliquables : bordure, ombre et leger soulevement au survol ; image qui s'approche */
+  .mk-card {
+    transition: border-color var(--mk-duration) var(--mk-ease), box-shadow var(--mk-duration) var(--mk-ease), transform var(--mk-duration) var(--mk-ease);
+  }
+
+  .mk-card:hover {
+    border-color: var(--mk-border-strong);
+    box-shadow: 0 18px 36px -22px rgb(0 0 0 / 0.55);
+    transform: translateY(-2px);
+  }
+
+  .mk-card .mk-card-media {
+    transition: transform 480ms var(--mk-ease);
+  }
+
+  .mk-card:hover .mk-card-media {
+    transform: scale(1.04);
+  }
+
+  .mk-preview-card {
+    transition: transform 300ms var(--mk-ease);
+    will-change: transform;
+  }
+
+  /* Focus clavier homogene (liens, boutons, elements focusables) ; les champs gardent leur bordure */
+  .mk-root :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--mk-accent);
+    outline-offset: 2px;
+  }
+
+  /* Apparition douce de chaque page (opacite seule : n'affecte ni sticky ni les tiroirs fixes) */
+  .mk-page > * {
+    animation: mk-page-in 260ms var(--mk-ease) backwards;
+  }
+
+  @keyframes mk-page-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mk-card,
+    .mk-card .mk-card-media,
+    .mk-preview-card {
+      transition: none;
+    }
+
+    .mk-card:hover,
+    .mk-card:hover .mk-card-media {
+      transform: none;
+    }
+
+    .mk-page > * {
+      animation: none;
+    }
+  }
+
   /* Selection de texte */
   .mk-root ::selection {
     background-color: rgba(245, 158, 11, 0.35);
@@ -163,6 +281,9 @@
   --mk-on-contrast: #ffffff;
   --scrollbar-track: #f1f5f9;
   --scrollbar-thumb: #cbd5e1;
+  /* Accent lisible sur fond clair (focus, sur-titres) ; halo plus discret */
+  --mk-accent: #d97706;
+  --mk-glow-strength: 14%;
 
   --color-white: #0f172a;
   --color-zinc-100: #0f172a;
@@ -201,6 +322,15 @@
 }
 
 /* Voile des tiroirs et modales : plus doux en theme clair */
+/* Signature en theme clair : ombres plus douces */
+.mk-root[data-mk-theme='light'] :is(.mk-panel, .mk-card:hover) {
+  box-shadow: 0 18px 40px -24px rgb(15 23 42 / 0.25);
+}
+
+.mk-root[data-mk-theme='light'] .mk-eyebrow {
+  color: #b45309;
+}
+
 .mk-root[data-mk-theme='light'] .bg-black\/70 {
   background-color: rgb(15 23 42 / 0.4);
 }
@@ -232,4 +362,63 @@
   --color-zinc-950: #090d16;
   --color-emerald-400: #10b981;
   --color-white: #f9fafb;
+}
+
+/*
+ * ---------- Vitrine 3D (/vitrine) ----------
+ * Reperes projetes depuis la scene : masques (et non cliquables) lorsqu'ils passent derriere le produit.
+ */
+.mk-root .showcase-hotspot {
+  transition: opacity 160ms ease, transform 0ms;
+}
+
+.mk-root .showcase-hotspot[data-visible='false'] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mk-root .showcase-hotspot:focus-visible {
+  outline: 3px solid var(--showcase-accent, #f59e0b);
+  outline-offset: 3px;
+}
+
+/* Fiche du repere actif : pres de l'ancre sur grand ecran, en bas de la scene sur mobile */
+.mk-root .showcase-hotspot-card {
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+}
+
+@media (min-width: 768px) {
+  .mk-root .showcase-hotspot-card {
+    left: clamp(1rem, calc(var(--hotspot-x, 50%) + 28px), calc(100% - 19rem));
+    top: clamp(1rem, calc(var(--hotspot-y, 50%) - 40px), calc(100% - 10rem));
+    bottom: auto;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-root .showcase-hotspot {
+    transition: none;
+  }
+}
+
+/*
+ * ---------- Transition de page vers la vitrine ----------
+ * Fondu enchaine natif (View Transitions) declenche uniquement par les liens du portail qui le demandent
+ * (accueil -> /vitrine). Desactive si l'utilisateur prefere un mouvement reduit.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

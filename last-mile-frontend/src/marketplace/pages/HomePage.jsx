@@ -7,6 +7,7 @@ import ProductCarousel from '../components/ProductCarousel.jsx'
 import ShopCard from '../components/ShopCard.jsx'
 import { useMarketplaceText } from '../i18n.js'
 import { fetchMarketplaceHome, fetchMarketplaceProducts, getErrorKey, isRequestCancelled } from '../services/marketplaceApi.js'
+import ShowcaseSpotlight from '../showcase/ShowcaseSpotlight.jsx'
 import usePageTitle from '../usePageTitle.js'
 
 const FEATURED_COUNT = 8
@@ -25,7 +26,7 @@ function SectionHeader({ id, title, subtitle, linkTo, linkLabel }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
       <div className="min-w-0">
-        <h2 id={id} className="text-xl font-semibold text-white md:text-2xl">{title}</h2>
+        <h2 id={id} className="mk-heading">{title}</h2>
         {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
       </div>
       {linkTo && (
@@ -97,7 +98,7 @@ function Hero({ stats, isLoading }) {
           <p className="inline-flex items-center gap-2 self-start rounded-full border border-zinc-800 bg-[var(--mk-surface)] px-3 py-1 text-xs font-semibold text-amber-500">
             <MapPinned aria-hidden="true" size={13} />{t('homePro.eyebrow')}
           </p>
-          <h1 className="mt-5 text-4xl font-semibold leading-[1.1] text-white sm:text-5xl">{t('homePro.title')}</h1>
+          <h1 className="mk-display mt-5 text-[clamp(2.25rem,1.6rem+2.6vw,3.5rem)]">{t('homePro.title')}</h1>
           <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-400 md:text-lg">{t('homePro.text')}</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/catalogue" className="inline-flex h-12 items-center gap-2 rounded-lg bg-amber-500 px-6 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-400">
@@ -135,7 +136,7 @@ function PartnerBand() {
   return (
     <section className="border-t border-zinc-800" aria-labelledby="mk-partner-title">
       <div className="mk-container py-14">
-        <h2 id="mk-partner-title" className="mb-6 text-xl font-semibold text-white md:text-2xl">{t('home.partnerTitle')}</h2>
+        <h2 id="mk-partner-title" className="mk-heading mb-6">{t('home.partnerTitle')}</h2>
         <div className="grid gap-4 md:grid-cols-2 lg:gap-6">
           {offers.map(({ icon: Icon, title, text, cta, to }) => (
             <div key={title} className="flex flex-col rounded-xl border border-zinc-800 bg-[var(--mk-surface)] p-6">
@@ -212,6 +213,8 @@ export default function HomePage() {
   return (
     <>
       <Hero stats={data?.stats} isLoading={isLoading} />
+      {/* Vitrine mise en avant des l'accueil (statique : three.js n'est charge qu'a l'ouverture) */}
+      <ShowcaseSpotlight />
 
       {status === 'error' && (
         <div className="mk-container py-12">

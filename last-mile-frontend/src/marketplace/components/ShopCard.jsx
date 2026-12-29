@@ -21,7 +21,7 @@ export default function ShopCard({ shop }) {
   return (
     <Link
       to={`/shop/${shop.slug}`}
-      className="group flex items-center gap-4 rounded-lg border border-zinc-800 bg-[var(--mk-surface)] p-4 transition-colors hover:border-zinc-600"
+      className="mk-card group flex items-center gap-4 rounded-xl border border-zinc-800 bg-[var(--mk-surface)] p-4"
     >
       <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 text-sm font-semibold text-zinc-300">
         {avatarUrl && !hasAvatarError
